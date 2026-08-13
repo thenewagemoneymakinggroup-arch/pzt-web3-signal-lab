@@ -24,7 +24,7 @@ export const Route = createFileRoute("/bot")({
   component: BotPage,
 });
 
-const CONTROLS = [
+const CONTROLS: [string, string][] = [
   ["Autonomous execution", "Disabled in this phase."],
   ["Signal-assisted alerts", "Planned notification layer."],
   ["Daily loss limit", "Risk parameter, not yet active."],

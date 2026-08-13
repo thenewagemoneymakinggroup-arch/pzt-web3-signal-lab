@@ -97,12 +97,12 @@ function AccountPage() {
       </div>
 
       <div className="grid min-w-0 grid-cols-1 gap-[var(--space-section)] md:grid-cols-2 xl:grid-cols-4">
-        {[
+        {([
           ["Security", "Sessions, device review and recovery."],
           ["Notifications", "Delivery channels and thresholds."],
           ["Data export", "Portable account and activity export."],
           ["Autonomy controls", "Explicit, revocable permissions."],
-        ].map(([title, note]) => (
+        ] as const).map(([title, note]) => (
           <section key={title} className="min-w-0">
             <SectionHeader title={title} />
             <div className="mt-4">
