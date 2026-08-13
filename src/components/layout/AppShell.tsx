@@ -1,0 +1,55 @@
+import type { ReactNode } from "react";
+import { AppHeader } from "@/components/layout/AppHeader";
+import { SideNav } from "@/components/layout/SideNav";
+import { BottomNav } from "@/components/layout/BottomNav";
+
+export function AppShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-[100dvh] w-full flex-col bg-background">
+      <AppHeader />
+      <div className="mx-auto flex w-full max-w-[110rem] flex-1 min-w-0">
+        <SideNav />
+        <main
+          id="main"
+          className="min-w-0 flex-1 pb-[calc(var(--nav-bottom-h)+env(safe-area-inset-bottom,0px)+1.5rem)] lg:pb-12"
+        >
+          {children}
+        </main>
+      </div>
+      <BottomNav />
+    </div>
+  );
+}
+
+export function PageContainer({
+  title,
+  eyebrow,
+  description,
+  actions,
+  children,
+}: {
+  title: string;
+  eyebrow?: string;
+  description?: string;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="page-container py-[var(--space-section)]">
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+        <div className="min-w-0">
+          {eyebrow ? <p className="text-label text-gold">{eyebrow}</p> : null}
+          <h1 className="text-page-title mt-2 text-foreground">{title}</h1>
+          {description ? (
+            <p className="text-support mt-2 max-w-prose text-muted-foreground">{description}</p>
+          ) : null}
+        </div>
+        {actions ? <div className="flex min-w-0 flex-wrap gap-2 sm:justify-end">{actions}</div> : null}
+      </div>
+      <div className="gold-rule mt-5 h-px w-full" />
+      <div className="mt-[var(--space-section)] flex flex-col gap-[var(--space-section)]">
+        {children}
+      </div>
+    </div>
+  );
+}
