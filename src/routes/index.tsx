@@ -124,20 +124,20 @@ function HomePage() {
         />
         <Panel as="div" className="mt-4">
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {[
+            {([
               ["Market data", "warning", "Not connected"],
               ["AI signal engine", "warning", "Not connected"],
               ["Wallet adapters", "warning", "Not connected"],
               ["Autonomy controls", "muted", "Disabled by design"],
               ["Payments & billing", "muted", "Not enabled"],
               ["Application shell", "positive", "Operational"],
-            ].map(([name, tone, state]) => (
+            ] as const).map(([name, tone, state]) => (
               <li
                 key={name}
                 className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-border bg-elevated/40 px-3 py-3"
               >
                 <span className="truncate text-sm font-medium">{name}</span>
-                <StatusDot tone={tone as "positive" | "warning" | "muted"} label={state} />
+                <StatusDot tone={tone} label={state} />
               </li>
             ))}
           </ul>
