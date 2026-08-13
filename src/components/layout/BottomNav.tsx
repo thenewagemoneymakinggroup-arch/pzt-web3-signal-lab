@@ -1,0 +1,30 @@
+import { Link } from "@tanstack/react-router";
+import { NAV_ITEMS } from "@/lib/nav";
+
+export function BottomNav() {
+  return (
+    <nav
+      aria-label="Primary"
+      className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur-md lg:hidden"
+    >
+      <ul className="grid grid-cols-6">
+        {NAV_ITEMS.map((item) => (
+          <li key={item.to} className="min-w-0">
+            <Link
+              to={item.to}
+              activeOptions={{ exact: item.to === "/" }}
+              activeProps={{ "aria-current": "page", className: "text-gold" }}
+              inactiveProps={{ className: "text-muted-foreground" }}
+              className="flex min-h-[3.25rem] flex-col items-center justify-center gap-1 px-1 py-2 transition-colors hover:text-foreground"
+            >
+              <item.icon aria-hidden className="size-5 shrink-0" />
+              <span className="w-full truncate text-center text-[0.625rem] leading-none font-medium">
+                {item.label}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
