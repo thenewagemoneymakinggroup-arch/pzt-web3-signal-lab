@@ -19,7 +19,7 @@ export function SideNav() {
                 className: "bg-elevated text-foreground border-border-strong",
               }}
               inactiveProps={{ className: "text-muted-foreground border-transparent" }}
-              className="flex min-h-11 min-w-0 items-center gap-3 rounded-lg border px-3 py-2 transition-colors hover:bg-elevated/60 hover:text-foreground"
+              className="flex min-h-11 min-w-0 items-center gap-3 rounded-lg border px-3 py-2 transition-colors hover:bg-elevated/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
             >
               <item.icon aria-hidden className="size-4 shrink-0" />
               <span className="min-w-0">
