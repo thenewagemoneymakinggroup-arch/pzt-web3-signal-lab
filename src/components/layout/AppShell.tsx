@@ -23,16 +23,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     const focusHeading = () => {
       const main = mainRef.current;
       if (!main) return;
-      const heading = main.querySelector<HTMLElement>("h1");
-      // The route content may still be streaming in; retry for a few frames.
-      if (!heading && attempts < 10) {
+      // Route content may still be streaming in; retry for a few frames.
+      const heading = main.querySelector<HTMLElement>("h1[tabindex]");
+      if (!heading && attempts < 15) {
         attempts += 1;
         frame = requestAnimationFrame(focusHeading);
         return;
       }
-      const target = heading ?? main;
-      if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
-      target.focus({ preventScroll: true });
+      (heading ?? main).focus({ preventScroll: true });
       window.scrollTo({ top: 0, behavior: "auto" });
     };
 
