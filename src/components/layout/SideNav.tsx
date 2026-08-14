@@ -33,13 +33,15 @@ export function SideNav() {
         ))}
       </ul>
 
-      <div className="border-t border-border p-4">
-        <p className="text-label text-muted-foreground">System</p>
-        <div className="mt-2 flex flex-col gap-1.5">
+      <section aria-labelledby="sidenav-system" className="border-t border-border p-4">
+        <h2 id="sidenav-system" className="text-label text-muted-foreground">
+          System
+        </h2>
+        <div role="status" aria-live="polite" className="mt-2 flex flex-col gap-1.5">
           <StatusDot tone="warning" label="Data feeds not connected" />
           <StatusDot tone="muted" label="Foundation build" />
         </div>
-      </div>
+      </section>
     </nav>
   );
 }
