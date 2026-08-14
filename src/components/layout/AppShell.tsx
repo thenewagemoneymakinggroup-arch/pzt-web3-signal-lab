@@ -1,15 +1,36 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { useRouterState } from "@tanstack/react-router";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { SideNav } from "@/components/layout/SideNav";
 import { BottomNav } from "@/components/layout/BottomNav";
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const mainRef = useRef<HTMLElement>(null);
+  const isFirstRender = useRef(true);
+
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    const main = mainRef.current;
+    if (!main) return;
+    const target = main.querySelector<HTMLElement>("h1") ?? main;
+    if (target !== main && !target.hasAttribute("tabindex")) {
+      target.setAttribute("tabindex", "-1");
+    }
+    target.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }, [pathname]);
+
   return (
     <div className="flex min-h-[100dvh] w-full flex-col bg-background">
       <AppHeader />
       <div className="mx-auto flex w-full max-w-[110rem] flex-1 min-w-0">
         <SideNav />
         <main
+          ref={mainRef}
           id="main"
           role="main"
           aria-label="Main content"
