@@ -5,7 +5,7 @@ import { StatusDot } from "@/components/common/panels";
 export function SideNav() {
   return (
     <nav
-      aria-label="Primary"
+      aria-label="Primary (desktop)"
       className="hidden w-64 shrink-0 flex-col justify-between border-r border-border bg-surface/40 lg:sticky lg:top-[var(--header-h)] lg:flex lg:h-[calc(100dvh-var(--header-h))]"
     >
       <ul className="flex min-w-0 flex-col gap-1 p-3">
@@ -33,13 +33,15 @@ export function SideNav() {
         ))}
       </ul>
 
-      <div className="border-t border-border p-4">
-        <p className="text-label text-muted-foreground">System</p>
-        <div className="mt-2 flex flex-col gap-1.5">
+      <section aria-labelledby="sidenav-system" className="border-t border-border p-4">
+        <h2 id="sidenav-system" className="text-label text-muted-foreground">
+          System
+        </h2>
+        <div role="status" aria-live="polite" className="mt-2 flex flex-col gap-1.5">
           <StatusDot tone="warning" label="Data feeds not connected" />
           <StatusDot tone="muted" label="Foundation build" />
         </div>
-      </div>
+      </section>
     </nav>
   );
 }
