@@ -10,7 +10,7 @@ export function AppHeader() {
       <div className="page-container grid h-[var(--header-h)] grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
         <Link
           to="/"
-          className="flex min-w-0 items-center gap-2.5 rounded-md"
+          className="flex min-w-0 items-center gap-2.5 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
           aria-label="PZT Web3 Signal Lab home"
         >
           <span
