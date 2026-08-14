@@ -34,7 +34,7 @@ export function AppHeader() {
         </Link>
 
         <div className="flex shrink-0 items-center gap-2">
-          <div className="relative hidden md:block">
+          <search role="search" aria-label="Site search" className="relative hidden md:block">
             <Search
               aria-hidden
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -45,7 +45,7 @@ export function AppHeader() {
               placeholder="Search markets, assets, signals"
               className="h-10 w-56 pl-9 lg:w-72"
             />
-          </div>
+          </search>
           <Button variant="ghost" size="icon" aria-label="Search" className="size-10 md:hidden">
             <Search aria-hidden className="size-4" />
           </Button>
