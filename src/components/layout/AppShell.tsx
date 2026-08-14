@@ -6,23 +6,39 @@ import { BottomNav } from "@/components/layout/BottomNav";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const isNavigating = useRouterState({ select: (s) => s.status !== "idle" });
   const mainRef = useRef<HTMLElement>(null);
   const isFirstRender = useRef(true);
 
   useEffect(() => {
+    if (isNavigating) return;
     if (isFirstRender.current) {
       isFirstRender.current = false;
       return;
     }
-    const main = mainRef.current;
-    if (!main) return;
-    const target = main.querySelector<HTMLElement>("h1") ?? main;
-    if (target !== main && !target.hasAttribute("tabindex")) {
-      target.setAttribute("tabindex", "-1");
-    }
-    target.focus({ preventScroll: true });
-    window.scrollTo({ top: 0, behavior: "auto" });
-  }, [pathname]);
+
+    let frame = 0;
+    let attempts = 0;
+
+    const focusHeading = () => {
+      const main = mainRef.current;
+      if (!main) return;
+      const heading = main.querySelector<HTMLElement>("h1");
+      // The route content may still be streaming in; retry for a few frames.
+      if (!heading && attempts < 10) {
+        attempts += 1;
+        frame = requestAnimationFrame(focusHeading);
+        return;
+      }
+      const target = heading ?? main;
+      if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+      target.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: "auto" });
+    };
+
+    frame = requestAnimationFrame(focusHeading);
+    return () => cancelAnimationFrame(frame);
+  }, [pathname, isNavigating]);
 
   return (
     <div className="flex min-h-[100dvh] w-full flex-col bg-background">
