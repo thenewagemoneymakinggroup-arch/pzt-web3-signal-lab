@@ -11,6 +11,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <SideNav />
         <main
           id="main"
+          role="main"
+          aria-label="Main content"
           tabIndex={-1}
           className="min-w-0 flex-1 pb-[calc(var(--nav-bottom-h)+env(safe-area-inset-bottom,0px)+1.5rem)] focus:outline-none lg:pb-12"
         >

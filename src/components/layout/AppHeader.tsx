@@ -6,7 +6,11 @@ import { WalletButton } from "@/components/wallet/WalletButton";
 
 export function AppHeader() {
   return (
-    <header className="safe-top sticky top-0 z-50 border-b border-border bg-background/90 backdrop-blur-md">
+    <header
+      role="banner"
+      aria-label="PZT Web3 Signal Lab"
+      className="safe-top sticky top-0 z-50 border-b border-border bg-background/90 backdrop-blur-md"
+    >
       <div className="page-container grid h-[var(--header-h)] grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
         <Link
           to="/"
