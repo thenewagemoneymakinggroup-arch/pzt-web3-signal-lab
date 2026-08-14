@@ -77,7 +77,12 @@ export function PageContainer({
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
         <div className="min-w-0">
           {eyebrow ? <p className="text-label text-gold">{eyebrow}</p> : null}
-          <h1 className="text-page-title mt-2 text-foreground">{title}</h1>
+          <h1
+            tabIndex={-1}
+            className="text-page-title mt-2 text-foreground outline-none focus:outline-none"
+          >
+            {title}
+          </h1>
           {description ? (
             <p className="text-support mt-2 max-w-prose text-muted-foreground">{description}</p>
           ) : null}
