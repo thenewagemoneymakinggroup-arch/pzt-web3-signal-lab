@@ -29,7 +29,15 @@ export function MobileNavMenu() {
           <Menu aria-hidden className="size-4" />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="w-[85vw] max-w-80 bg-background p-0">
+      <SheetContent
+        side="left"
+        className="w-[85vw] max-w-80 bg-background p-0"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          const first = event.currentTarget.querySelector<HTMLElement>("nav a[href]");
+          first?.focus();
+        }}
+      >
         <SheetHeader className="border-b border-border p-4 text-left">
           <SheetTitle className="text-base">Navigation</SheetTitle>
           <SheetDescription className="text-xs">
