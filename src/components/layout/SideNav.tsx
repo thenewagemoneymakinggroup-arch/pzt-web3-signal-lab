@@ -11,7 +11,7 @@ export function SideNav() {
       aria-label="Primary (desktop)"
       className="hidden w-64 shrink-0 flex-col justify-between border-r border-border bg-surface/40 lg:sticky lg:top-[var(--header-h)] lg:flex lg:h-[calc(100dvh-var(--header-h))]"
     >
-      <ul className="flex min-w-0 flex-col gap-1 p-3">
+      <ul onKeyDown={onKeyDown} className="flex min-w-0 flex-col gap-1 p-3">
         {NAV_ITEMS.map((item) => (
           <li key={item.to} className="min-w-0">
             <Link
