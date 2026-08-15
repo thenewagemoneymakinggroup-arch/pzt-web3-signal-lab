@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { SideNav } from "@/components/layout/SideNav";
@@ -9,6 +9,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isNavigating = useRouterState({ select: (s) => s.status !== "idle" });
   const mainRef = useRef<HTMLElement>(null);
   const isFirstRender = useRef(true);
+  const [routeAnnouncement, setRouteAnnouncement] = useState("");
 
   useEffect(() => {
     if (isNavigating) return;
@@ -32,6 +33,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       }
       (heading ?? main).focus({ preventScroll: true });
       window.scrollTo({ top: 0, behavior: "auto" });
+      const label = heading?.textContent?.trim() || "New page";
+      setRouteAnnouncement(`${label} page loaded. Focus moved to the page heading.`);
     };
 
     frame = requestAnimationFrame(focusHeading);
