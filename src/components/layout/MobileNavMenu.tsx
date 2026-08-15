@@ -35,9 +35,9 @@ export function MobileNavMenu() {
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           const content = event.currentTarget;
-          requestAnimationFrame(() => {
+          setTimeout(() => {
             content.querySelector<HTMLElement>("nav a[href]")?.focus();
-          });
+          }, 60);
         }}
       >
         <SheetHeader className="border-b border-border p-4 text-left">
