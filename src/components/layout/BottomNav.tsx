@@ -1,7 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { NAV_ITEMS } from "@/lib/nav";
+import { useNavKeyboard } from "@/hooks/use-nav-keyboard";
 
 export function BottomNav() {
+  const onKeyDown = useNavKeyboard("horizontal");
+
   return (
     <nav
       aria-label="Primary (mobile)"

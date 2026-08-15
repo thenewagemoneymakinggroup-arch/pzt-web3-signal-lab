@@ -1,8 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { NAV_ITEMS } from "@/lib/nav";
 import { StatusDot } from "@/components/common/panels";
+import { useNavKeyboard } from "@/hooks/use-nav-keyboard";
 
 export function SideNav() {
+  const onKeyDown = useNavKeyboard("vertical");
+
   return (
     <nav
       aria-label="Primary (desktop)"
