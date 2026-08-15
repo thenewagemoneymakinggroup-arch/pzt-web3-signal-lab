@@ -1,14 +1,17 @@
 import { Link } from "@tanstack/react-router";
 import { NAV_ITEMS } from "@/lib/nav";
 import { StatusDot } from "@/components/common/panels";
+import { useNavKeyboard } from "@/hooks/use-nav-keyboard";
 
 export function SideNav() {
+  const onKeyDown = useNavKeyboard("vertical");
+
   return (
     <nav
       aria-label="Primary (desktop)"
       className="hidden w-64 shrink-0 flex-col justify-between border-r border-border bg-surface/40 lg:sticky lg:top-[var(--header-h)] lg:flex lg:h-[calc(100dvh-var(--header-h))]"
     >
-      <ul className="flex min-w-0 flex-col gap-1 p-3">
+      <ul onKeyDown={onKeyDown} className="flex min-w-0 flex-col gap-1 p-3">
         {NAV_ITEMS.map((item) => (
           <li key={item.to} className="min-w-0">
             <Link

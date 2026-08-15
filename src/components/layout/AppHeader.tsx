@@ -3,6 +3,7 @@ import { Bell, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { WalletButton } from "@/components/wallet/WalletButton";
+import { MobileNavMenu } from "@/components/layout/MobileNavMenu";
 
 export function AppHeader() {
   return (
@@ -11,7 +12,8 @@ export function AppHeader() {
       aria-label="PZT Web3 Signal Lab"
       className="safe-top sticky top-0 z-50 border-b border-border bg-background/90 backdrop-blur-md"
     >
-      <div className="page-container grid h-[var(--header-h)] grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+      <div className="page-container grid h-[var(--header-h)] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <MobileNavMenu />
         <Link
           to="/"
           className="flex min-w-0 items-center gap-2.5 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
