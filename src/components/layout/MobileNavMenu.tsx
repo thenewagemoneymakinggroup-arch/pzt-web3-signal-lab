@@ -34,8 +34,10 @@ export function MobileNavMenu() {
         className="w-[85vw] max-w-80 bg-background p-0"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
-          const first = event.currentTarget.querySelector<HTMLElement>("nav a[href]");
-          first?.focus();
+          const content = event.currentTarget;
+          requestAnimationFrame(() => {
+            content.querySelector<HTMLElement>("nav a[href]")?.focus();
+          });
         }}
       >
         <SheetHeader className="border-b border-border p-4 text-left">
