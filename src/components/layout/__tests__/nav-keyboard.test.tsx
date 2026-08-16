@@ -9,6 +9,12 @@ import { NAV_ITEMS } from "@/lib/nav";
 
 const labels = NAV_ITEMS.map((i) => i.label);
 
+function at(items: HTMLElement[], index: number): HTMLElement {
+  const el = items.at(index);
+  if (!el) throw new Error(`No element at index ${index}`);
+  return el;
+}
+
 function navLinks(navLabel: string) {
   const nav = screen.getByRole("navigation", { name: navLabel });
   return Array.from(nav.querySelectorAll<HTMLElement>("a[href]"));
@@ -22,9 +28,9 @@ describe("SideNav keyboard navigation (vertical)", () => {
     expect(links).toHaveLength(labels.length);
 
     await user.tab();
-    expect(links[0]).toHaveFocus();
+    expect(at(links, 0)).toHaveFocus();
     await user.tab();
-    expect(links[1]).toHaveFocus();
+    expect(at(links, 1)).toHaveFocus();
   });
 
   it("moves focus with ArrowDown/ArrowUp and wraps around", async () => {
@@ -32,13 +38,13 @@ describe("SideNav keyboard navigation (vertical)", () => {
     await renderWithRouter(<SideNav />);
     const links = navLinks("Primary (desktop)");
 
-    links[0].focus();
+    at(links, 0).focus();
     await user.keyboard("{ArrowDown}");
-    expect(links[1]).toHaveFocus();
+    expect(at(links, 1)).toHaveFocus();
     await user.keyboard("{ArrowUp}");
-    expect(links[0]).toHaveFocus();
+    expect(at(links, 0)).toHaveFocus();
     await user.keyboard("{ArrowUp}");
-    expect(links[links.length - 1]).toHaveFocus();
+    expect(at(links, -1)).toHaveFocus();
   });
 
   it("jumps to first/last with Home and End", async () => {
@@ -46,11 +52,11 @@ describe("SideNav keyboard navigation (vertical)", () => {
     await renderWithRouter(<SideNav />);
     const links = navLinks("Primary (desktop)");
 
-    links[2].focus();
+    at(links, 2).focus();
     await user.keyboard("{End}");
-    expect(links[links.length - 1]).toHaveFocus();
+    expect(at(links, -1)).toHaveFocus();
     await user.keyboard("{Home}");
-    expect(links[0]).toHaveFocus();
+    expect(at(links, 0)).toHaveFocus();
   });
 
   it("ignores horizontal arrows", async () => {
@@ -58,9 +64,9 @@ describe("SideNav keyboard navigation (vertical)", () => {
     await renderWithRouter(<SideNav />);
     const links = navLinks("Primary (desktop)");
 
-    links[0].focus();
+    at(links, 0).focus();
     await user.keyboard("{ArrowRight}");
-    expect(links[0]).toHaveFocus();
+    expect(at(links, 0)).toHaveFocus();
   });
 
   it("marks the current route with aria-current", async () => {
@@ -70,7 +76,7 @@ describe("SideNav keyboard navigation (vertical)", () => {
         (l) => l.getAttribute("aria-current") === "page",
       );
       expect(current).toHaveLength(1);
-      expect(current[0]).toHaveAttribute("href", "/positions");
+      expect(at(current, 0)).toHaveAttribute("href", "/positions");
     });
   });
 });
@@ -81,13 +87,13 @@ describe("BottomNav keyboard navigation (horizontal)", () => {
     await renderWithRouter(<BottomNav />);
     const links = navLinks("Primary (mobile)");
 
-    links[0].focus();
+    at(links, 0).focus();
     await user.keyboard("{ArrowRight}");
-    expect(links[1]).toHaveFocus();
+    expect(at(links, 1)).toHaveFocus();
     await user.keyboard("{ArrowLeft}");
-    expect(links[0]).toHaveFocus();
+    expect(at(links, 0)).toHaveFocus();
     await user.keyboard("{ArrowLeft}");
-    expect(links[links.length - 1]).toHaveFocus();
+    expect(at(links, -1)).toHaveFocus();
   });
 
   it("supports Home and End", async () => {
@@ -95,11 +101,11 @@ describe("BottomNav keyboard navigation (horizontal)", () => {
     await renderWithRouter(<BottomNav />);
     const links = navLinks("Primary (mobile)");
 
-    links[1].focus();
+    at(links, 1).focus();
     await user.keyboard("{End}");
-    expect(links[links.length - 1]).toHaveFocus();
+    expect(at(links, -1)).toHaveFocus();
     await user.keyboard("{Home}");
-    expect(links[0]).toHaveFocus();
+    expect(at(links, 0)).toHaveFocus();
   });
 
   it("ignores vertical arrows", async () => {
@@ -107,9 +113,9 @@ describe("BottomNav keyboard navigation (horizontal)", () => {
     await renderWithRouter(<BottomNav />);
     const links = navLinks("Primary (mobile)");
 
-    links[0].focus();
+    at(links, 0).focus();
     await user.keyboard("{ArrowDown}");
-    expect(links[0]).toHaveFocus();
+    expect(at(links, 0)).toHaveFocus();
   });
 });
 
@@ -125,7 +131,7 @@ describe("MobileNavMenu focus trapping and Escape", () => {
 
   it("focuses the first nav link when opened", async () => {
     const { dialog } = await openMenu();
-    const first = dialog.querySelector<HTMLElement>("nav a[href]")!;
+    const first = dialog.querySelector<HTMLElement>("nav a[href]");
     await waitFor(() => expect(first).toHaveFocus(), { timeout: 2000 });
   });
 
@@ -145,11 +151,11 @@ describe("MobileNavMenu focus trapping and Escape", () => {
     );
     expect(focusables.length).toBeGreaterThan(1);
 
-    focusables[focusables.length - 1].focus();
+    at(focusables, -1).focus();
     await user.tab();
     expect(dialog.contains(document.activeElement)).toBe(true);
 
-    focusables[0].focus();
+    at(focusables, 0).focus();
     await user.tab({ shift: true });
     expect(dialog.contains(document.activeElement)).toBe(true);
   });
@@ -158,11 +164,11 @@ describe("MobileNavMenu focus trapping and Escape", () => {
     const { user, dialog } = await openMenu();
     const links = Array.from(dialog.querySelectorAll<HTMLElement>("nav a[href]"));
 
-    links[0].focus();
+    at(links, 0).focus();
     await user.keyboard("{ArrowDown}");
-    expect(links[1]).toHaveFocus();
+    expect(at(links, 1)).toHaveFocus();
     await user.keyboard("{End}");
-    expect(links[links.length - 1]).toHaveFocus();
+    expect(at(links, -1)).toHaveFocus();
   });
 
   it("closes on Escape and returns focus to the toggle", async () => {
@@ -175,7 +181,7 @@ describe("MobileNavMenu focus trapping and Escape", () => {
   it("closes when a nav link is selected", async () => {
     const { user, dialog } = await openMenu();
     const links = Array.from(dialog.querySelectorAll<HTMLElement>("nav a[href]"));
-    await user.click(links[1]);
+    await user.click(at(links, 1));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 });
