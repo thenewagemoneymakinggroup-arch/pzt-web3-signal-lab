@@ -34,7 +34,8 @@ export function MobileNavMenu() {
         className="w-[85vw] max-w-80 bg-background p-0"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
-          const content = event.currentTarget;
+          const content = event.currentTarget as HTMLElement | null;
+          if (!content) return;
           setTimeout(() => {
             content.querySelector<HTMLElement>("nav a[href]")?.focus();
           }, 60);
