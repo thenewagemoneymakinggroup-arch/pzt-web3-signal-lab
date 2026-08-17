@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { userEvent, within } from "storybook/test";
 import { MobileNavMenu } from "@/components/layout/MobileNavMenu";
 import { withRouter } from "./router-decorator";
 
@@ -55,7 +56,8 @@ export const OpenPanelPhone375: Story = {
   name: "Open panel — 375px",
   parameters: { viewport: { value: "phone375" } },
   render: render("/"),
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: /open navigation menu/i }));
   },
 };
@@ -64,7 +66,8 @@ export const OpenPanelSmallPhone320: Story = {
   name: "Open panel — 320px",
   parameters: { viewport: { value: "smallPhone320" } },
   render: render("/positions"),
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: /open navigation menu/i }));
   },
 };
