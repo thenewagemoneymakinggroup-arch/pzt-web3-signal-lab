@@ -14,7 +14,51 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      positions: {
+        Row: {
+          chain: string
+          created_at: string
+          current_price: number | null
+          entry_price: number
+          id: string
+          market: string
+          notes: string | null
+          side: string
+          size: number
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          chain: string
+          created_at?: string
+          current_price?: number | null
+          entry_price?: number
+          id?: string
+          market: string
+          notes?: string | null
+          side?: string
+          size?: number
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          chain?: string
+          created_at?: string
+          current_price?: number | null
+          entry_price?: number
+          id?: string
+          market?: string
+          notes?: string | null
+          side?: string
+          size?: number
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
