@@ -7,13 +7,16 @@ const meta = {
   title: "Layout/Navigation/MobileNavMenu",
   component: MobileNavMenu,
   parameters: {
+    // Scope axe to the whole body so the portalled sheet panel is audited too.
+    a11y: { test: "error", context: "body" },
     docs: {
       description: {
         component:
-          "Hamburger menu panel for mobile. Traps focus, closes on Escape, and returns focus to the toggle button. The toggle is hidden at `lg` and up.",
+          "Hamburger menu panel for mobile. Traps focus, closes on Escape, and returns focus to the toggle button. The toggle is hidden at `lg` and up. The Accessibility panel runs axe-core on every story, including the open panel.",
       },
     },
   },
+
 } satisfies Meta<typeof MobileNavMenu>;
 
 export default meta;

@@ -6,13 +6,15 @@ const meta = {
   title: "Layout/Navigation/SideNav (desktop)",
   component: SideNav,
   parameters: {
+    a11y: { test: "error", element: "nav[aria-label='Primary (desktop)']" },
     docs: {
       description: {
         component:
-          "Desktop sidebar navigation. Hidden below the `lg` (1024px) breakpoint — the bottom nav takes over there.",
+          "Desktop sidebar navigation. Hidden below the `lg` (1024px) breakpoint — the bottom nav takes over there. The Accessibility panel runs axe-core on every story.",
       },
     },
   },
+
 } satisfies Meta<typeof SideNav>;
 
 export default meta;

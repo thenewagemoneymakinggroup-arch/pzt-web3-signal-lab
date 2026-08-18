@@ -6,13 +6,15 @@ const meta = {
   title: "Layout/Navigation/BottomNav (mobile)",
   component: BottomNav,
   parameters: {
+    a11y: { test: "error", element: "nav[aria-label='Primary (mobile)']" },
     docs: {
       description: {
         component:
-          "Fixed mobile bottom navigation with safe-area padding. Hidden at or above the `lg` (1024px) breakpoint.",
+          "Fixed mobile bottom navigation with safe-area padding. Hidden at or above the `lg` (1024px) breakpoint. The Accessibility panel runs axe-core on every story.",
       },
     },
   },
+
 } satisfies Meta<typeof BottomNav>;
 
 export default meta;
