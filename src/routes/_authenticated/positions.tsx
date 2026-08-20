@@ -100,10 +100,12 @@ import {
 } from "@/lib/positions.functions";
 import { buildPositionsCsv, downloadCsv } from "@/lib/positions-csv";
 import {
+  applyImport,
   buildViewsFile,
   downloadJson,
-  mergeViews,
-  parseViewsFile,
+  planImport,
+  parseViewsFileStrict,
+  type ImportProblem,
 } from "@/lib/positions-views-io";
 import {
   DEFAULT_PREFS,
@@ -256,6 +258,17 @@ function PositionsPage() {
   const importInputRef = useRef<HTMLInputElement>(null);
   const applyViewRef = useRef<((id: string) => void) | null>(null);
   const savedViewsRef = useRef<SavedView[]>([]);
+  const [viewSearch, setViewSearch] = useState("");
+  const [viewsError, setViewsError] = useState("");
+  const [cycleIndex, setCycleIndex] = useState<number | null>(null);
+  const cycleRef = useRef<number | null>(null);
+  const [pendingImport, setPendingImport] = useState<{
+    fileName: string;
+    views: SavedView[];
+    added: number;
+    replaced: number;
+    problems: ImportProblem[];
+  } | null>(null);
 
 
   const setStatusFilter = (value: StatusFilter) =>
@@ -392,6 +405,7 @@ function PositionsPage() {
 
     if (renamingViewId) {
       const target = savedViews.find((v) => v.id === renamingViewId);
+      const before = savedViews;
       setPrefs((prev) => ({
         ...prev,
         savedViews: prev.savedViews.map((v) => (v.id === renamingViewId ? { ...v, name } : v)),
@@ -399,8 +413,14 @@ function PositionsPage() {
       setSavingView(false);
       setRenamingViewId(null);
       setViewName("");
-      setStatusMessage(`View “${target?.name ?? name}” renamed to “${name}”.`);
-      toast.success(`Renamed view to “${name}”`);
+      setStatusMessage(
+        `View “${target?.name ?? name}” renamed to “${name}”. Undo is available.`,
+      );
+      offerViewUndo(
+        `Renamed view to “${name}”`,
+        `View rename undone. “${name}” is called “${target?.name ?? name}” again.`,
+        { savedViews: before },
+      );
       return;
     }
 
@@ -425,19 +445,61 @@ function PositionsPage() {
     setSavingView(true);
   };
 
+  /**
+   * Registers an undo for a saved-view action: restores the captured slice of preferences,
+   * announces the reversal, and returns focus to the Views button.
+   */
+  const offerViewUndo = (
+    toastTitle: string,
+    undoneMessage: string,
+    snapshot: Partial<PositionsViewPrefs>,
+  ) => {
+    const restore = () => {
+      setPrefs((prev) => ({ ...prev, ...snapshot }));
+      setStatusMessage(`${undoneMessage} Focus returned to the Views button.`);
+      toast.success("Change undone");
+      requestAnimationFrame(() => viewsTriggerRef.current?.focus());
+    };
+    registerUndo(`${toastTitle}.`, restore);
+    toast.success(toastTitle, {
+      description: "Press Control or Command plus Z to undo.",
+      action: {
+        label: "Undo",
+        onClick: () => {
+          undoRef.current = null;
+          restore();
+        },
+      },
+    });
+  };
+
   const duplicateView = (id: string) => {
     const view = savedViews.find((v) => v.id === id);
     if (!view) return;
     const name = uniqueName(`${view.name} copy`.slice(0, 60), savedViews);
     const copy: SavedView = { ...view, id: `view-${Date.now().toString(36)}`, name };
+    const before = savedViews;
     setPrefs((prev) => ({ ...prev, savedViews: [...prev.savedViews, copy].slice(-25) }));
-    setStatusMessage(`View “${view.name}” duplicated as “${name}”.`);
-    toast.success(`Duplicated as “${name}”`);
+    setStatusMessage(
+      `View “${view.name}” duplicated as “${name}”. Undo is available.`,
+    );
+    offerViewUndo(`Duplicated as “${name}”`, `Duplicate “${name}” removed.`, {
+      savedViews: before,
+    });
   };
 
   const applyView = (id: string) => {
     const view = savedViews.find((v) => v.id === id);
     if (!view) return;
+    const before: Partial<PositionsViewPrefs> = {
+      sortKey: prefs.sortKey,
+      sortDir: prefs.sortDir,
+      statusFilter: prefs.statusFilter,
+      search: prefs.search,
+      hiddenColumns: prefs.hiddenColumns,
+      columnOrder: orderColumns(prefs.columnOrder),
+      activeViewId: prefs.activeViewId,
+    };
     setPrefs((prev) => ({
       ...prev,
       sortKey: view.sortKey,
@@ -452,22 +514,33 @@ function PositionsPage() {
       (c) => !view.hiddenColumns.includes(c),
     ).length;
     setStatusMessage(
-      `View “${view.name}” applied. Filters, sort order, and visible columns changed — ${visible} columns shown.`,
+      `View “${view.name}” applied. Filters, sort order, and visible columns changed — ${visible} columns shown. Undo is available.`,
+    );
+    offerViewUndo(
+      `Applied view “${view.name}”`,
+      "View change undone. Your previous filters and visible columns are back.",
+      before,
     );
   };
 
   const deleteView = (id: string) => {
     const view = savedViews.find((v) => v.id === id);
+    if (!view) return;
     const wasActive = activeViewId === id;
+    const before = savedViews;
     setPrefs((prev) => ({
       ...prev,
       savedViews: prev.savedViews.filter((v) => v.id !== id),
       activeViewId: prev.activeViewId === id ? null : prev.activeViewId,
     }));
-    if (view)
-      setStatusMessage(
-        `View “${view.name}” deleted.${wasActive ? " Filters and visible columns are no longer bound to a saved view." : ""}`,
-      );
+    setStatusMessage(
+      `View “${view.name}” deleted.${wasActive ? " Filters and visible columns are no longer bound to a saved view." : ""} Undo is available.`,
+    );
+    offerViewUndo(
+      `Deleted view “${view.name}”`,
+      `View “${view.name}” restored.`,
+      { savedViews: before, activeViewId: wasActive ? id : activeViewId },
+    );
   };
 
   /** Downloads every saved view as a portable JSON file. */
@@ -491,33 +564,44 @@ function PositionsPage() {
     }
   };
 
-  /** Reads a previously exported file and merges its views into the current set. */
-  const importViews = async (file: File) => {
+  /** Validates a chosen file and stages a confirmation step before anything changes. */
+  const stageImport = async (file: File) => {
+    setViewsError("");
     try {
-      const imported = parseViewsFile(await file.text());
-      const before = savedViews;
-      const { views, added } = mergeViews(before, imported);
-      setPrefs((prev) => ({ ...prev, savedViews: views }));
-      setStatusMessage(`Imported ${added} saved view${added === 1 ? "" : "s"}. Undo is available.`);
-      const restore = () => {
-        setPrefs((prev) => ({ ...prev, savedViews: before }));
-        setStatusMessage("Saved views import undone.");
-      };
-      registerUndo(`Imported ${added} saved views.`, restore);
-      toast.success(`Imported ${added} saved view${added === 1 ? "" : "s"}`, {
-        action: {
-          label: "Undo",
-          onClick: () => {
-            undoRef.current = null;
-            restore();
-          },
-        },
+      const { views, problems } = parseViewsFileStrict(await file.text());
+      const plan = planImport(savedViews, views);
+      setPendingImport({
+        fileName: file.name,
+        views,
+        added: plan.added.length,
+        replaced: plan.replaced.length,
+        problems,
       });
+      setStatusMessage(
+        `Import ready for review: ${plan.added.length} new views, ${plan.replaced.length} existing views would be replaced${problems.length > 0 ? `, ${problems.length} entries skipped` : ""}. Confirm to continue.`,
+      );
     } catch (error) {
       const reason = error instanceof Error ? error.message : "Unknown error";
-      setStatusMessage(`Saved views import failed. ${reason}`);
+      setViewsError(`Saved views import failed. ${reason}`);
       toast.error("Could not import saved views", { description: reason });
     }
+  };
+
+  /** Commits the staged import after the user confirms. */
+  const confirmImport = () => {
+    const staged = pendingImport;
+    if (!staged) return;
+    const before = savedViews;
+    setPendingImport(null);
+    setPrefs((prev) => ({ ...prev, savedViews: applyImport(prev.savedViews, staged.views) }));
+    setStatusMessage(
+      `Imported ${staged.added} new and replaced ${staged.replaced} saved view${staged.replaced === 1 ? "" : "s"}. Undo is available.`,
+    );
+    offerViewUndo(
+      `Imported ${staged.views.length} saved view${staged.views.length === 1 ? "" : "s"}`,
+      "Saved views import undone.",
+      { savedViews: before },
+    );
   };
 
   applyViewRef.current = applyView;
@@ -535,10 +619,32 @@ function PositionsPage() {
         return;
       }
       if (event.altKey && !event.metaKey && !event.ctrlKey && /^[1-9]$/.test(event.key)) {
-        const view = savedViewsRef.current[Number(event.key) - 1];
+        const index = Number(event.key) - 1;
+        const view = savedViewsRef.current[index];
         if (!view) return;
         event.preventDefault();
-        applyViewRef.current?.(view.id);
+        // First press announces the focused view; a second press (or Alt + Enter) applies it.
+        if (cycleRef.current === index) {
+          cycleRef.current = null;
+          setCycleIndex(null);
+          applyViewRef.current?.(view.id);
+        } else {
+          cycleRef.current = index;
+          setCycleIndex(index);
+          setStatusMessage(
+            `Saved view ${index + 1} of ${savedViewsRef.current.length}: “${view.name}”. Press Alt plus ${event.key} again, or Alt plus Enter, to apply it.`,
+          );
+        }
+        return;
+      }
+      if (event.altKey && event.key === "Enter" && cycleRef.current !== null) {
+        const view = savedViewsRef.current[cycleRef.current];
+        cycleRef.current = null;
+        setCycleIndex(null);
+        if (view) {
+          event.preventDefault();
+          applyViewRef.current?.(view.id);
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
