@@ -717,7 +717,7 @@ function PositionsPage() {
         schemaVersion,
       });
       setStatusMessage(
-        `Import ready for review: ${plan.added.length} new views, ${plan.replaced.length} existing views would be replaced${problems.length > 0 ? `, ${problems.length} entries skipped` : ""}.${warnings.length > 0 ? ` Warning: ${warnings.join(" ")}` : ""} Confirm to continue.`,
+        `Import ready for review: ${plan.added.length} new views, ${plan.replaced.length} existing views would be replaced. ${summarizeImportConflicts(problems, rekeyed)}${warnings.length > 0 ? ` Warning: ${warnings.join(" ")}` : ""} Confirm to continue.`,
       );
     } catch (error) {
       failImport(error instanceof Error ? error.message : "Unknown error");
@@ -2314,6 +2314,15 @@ function PositionsPage() {
                 ))}
               </ul>
             </div>
+          ) : null}
+          {pendingImport ? (
+            <p
+              role="status"
+              aria-live="polite"
+              className="text-support rounded-md border border-border bg-muted/40 px-3 py-2 text-muted-foreground"
+            >
+              {summarizeImportConflicts(pendingImport.problems, pendingImport.rekeyed)}
+            </p>
           ) : null}
           {pendingImport && pendingImport.problems.length > 0 ? (
             <div className="text-support rounded-md border border-border bg-muted/40 p-3">
