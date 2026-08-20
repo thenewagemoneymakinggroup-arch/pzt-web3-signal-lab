@@ -1274,7 +1274,25 @@ function PositionsPage() {
                 >
                   Save current view…
                 </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  aria-label="Export saved views to a JSON file"
+                  onSelect={() => exportViews()}
+                >
+                  <Upload aria-hidden className="size-4" />
+                  Export views…
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  aria-label="Import saved views from a JSON file"
+                  onSelect={() => {
+                    requestAnimationFrame(() => importInputRef.current?.click());
+                  }}
+                >
+                  <FileDown aria-hidden className="size-4" />
+                  Import views…
+                </DropdownMenuItem>
               </DropdownMenuContent>
+
             </DropdownMenu>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
