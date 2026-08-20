@@ -110,9 +110,14 @@ import {
   downloadJson,
   planImport,
   parseViewsFileStrict,
+  summarizeImportConflicts,
+  viewsExportFilename,
+  VIEWS_FILE_VERSION,
   type ImportProblem,
+  type ImportRekey,
 } from "@/lib/positions-views-io";
 import {
+  focusTrapNext,
   nextHighlight,
   shouldAnnounce,
   validateViewName,
@@ -301,8 +306,10 @@ function PositionsPage() {
     replaced: number;
     problems: ImportProblem[];
     warnings: string[];
+    rekeyed: ImportRekey[];
     schemaVersion: number;
   } | null>(null);
+  const [viewsDropActive, setViewsDropActive] = useState(false);
 
 
   const setStatusFilter = (value: StatusFilter) =>
@@ -647,12 +654,14 @@ function PositionsPage() {
       return;
     }
     try {
-      downloadJson(
-        `pzt-positions-views-${new Date().toISOString().slice(0, 10)}.json`,
-        buildViewsFile(savedViews),
+      const filename = viewsExportFilename(savedViews.length);
+      downloadJson(filename, buildViewsFile(savedViews));
+      setStatusMessage(
+        `Exported ${savedViews.length} saved view${savedViews.length === 1 ? "" : "s"} as ${filename}, schema version ${VIEWS_FILE_VERSION}. Check your downloads folder.`,
       );
-      setStatusMessage(`Exported ${savedViews.length} saved views to a JSON file.`);
-      toast.success(`Exported ${savedViews.length} saved view${savedViews.length === 1 ? "" : "s"}`);
+      toast.success(`Exported ${savedViews.length} saved view${savedViews.length === 1 ? "" : "s"}`, {
+        description: filename,
+      });
     } catch (error) {
       const reason = error instanceof Error ? error.message : "Unknown error";
       setStatusMessage(`Saved views export failed. ${reason}`);
@@ -695,7 +704,7 @@ function PositionsPage() {
         failImport("The file could not be read. It may be corrupted or unavailable.");
         return;
       }
-      const { views, problems, warnings, schemaVersion } = parseViewsFileStrict(text);
+      const { views, problems, warnings, rekeyed, schemaVersion } = parseViewsFileStrict(text);
       const plan = planImport(savedViews, views);
       setPendingImport({
         fileName: file.name,
@@ -704,10 +713,11 @@ function PositionsPage() {
         replaced: plan.replaced.length,
         problems,
         warnings,
+        rekeyed,
         schemaVersion,
       });
       setStatusMessage(
-        `Import ready for review: ${plan.added.length} new views, ${plan.replaced.length} existing views would be replaced${problems.length > 0 ? `, ${problems.length} entries skipped` : ""}.${warnings.length > 0 ? ` Warning: ${warnings.join(" ")}` : ""} Confirm to continue.`,
+        `Import ready for review: ${plan.added.length} new views, ${plan.replaced.length} existing views would be replaced. ${summarizeImportConflicts(problems, rekeyed)}${warnings.length > 0 ? ` Warning: ${warnings.join(" ")}` : ""} Confirm to continue.`,
       );
     } catch (error) {
       failImport(error instanceof Error ? error.message : "Unknown error");
@@ -1537,7 +1547,40 @@ function PositionsPage() {
               <DropdownMenuContent
                 ref={viewsContentRef}
                 align="end"
-                className="max-h-[min(80vh,32rem)] w-[min(18rem,calc(100vw-2rem))] overflow-y-auto sm:w-72"
+                className={`max-h-[min(80vh,32rem)] w-[min(18rem,calc(100vw-2rem))] overflow-y-auto sm:w-72 ${
+                  viewsDropActive ? "ring-2 ring-gold" : ""
+                }`}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  if (!viewsDropActive) {
+                    setViewsDropActive(true);
+                    setStatusMessage(
+                      "Drop a saved views JSON file here to import it. Nothing changes until you confirm.",
+                    );
+                  }
+                }}
+                onDragLeave={(event) => {
+                  if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                  setViewsDropActive(false);
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setViewsDropActive(false);
+                  const files = Array.from(event.dataTransfer?.files ?? []);
+                  if (files.length === 0) {
+                    setViewsError(
+                      "Nothing was dropped. Drag a saved views JSON file, or use Import views… instead.",
+                    );
+                    return;
+                  }
+                  if (files.length > 1) {
+                    setViewsError(
+                      `${files.length} files were dropped. Drop a single saved views JSON file at a time.`,
+                    );
+                    return;
+                  }
+                  void stageImport(files[0]!);
+                }}
 
                 onEscapeKeyDown={(event) => {
                   event.preventDefault();
@@ -1600,9 +1643,8 @@ function PositionsPage() {
                     if (nodes.length === 0) return;
                     event.preventDefault();
                     const current = nodes.indexOf(document.activeElement as HTMLElement);
-                    const next =
-                      (current + (event.shiftKey ? -1 : 1) + nodes.length) % nodes.length;
-                    nodes[next]?.focus();
+                    const next = focusTrapNext(nodes.length, current, event.shiftKey);
+                    if (next >= 0) nodes[next]?.focus();
                   }
                 }}
               >
@@ -1915,6 +1957,17 @@ function PositionsPage() {
                   Import views…
                   <span className="text-support ml-auto text-muted-foreground">Alt + I</span>
                 </DropdownMenuItem>
+                <p
+                  className={`text-support mx-2 mb-1 rounded-md border border-dashed px-2 py-2 text-center ${
+                    viewsDropActive
+                      ? "border-gold text-gold"
+                      : "border-border text-muted-foreground"
+                  }`}
+                >
+                  {viewsDropActive
+                    ? "Release to import this file"
+                    : "…or drop a views JSON file anywhere in this menu"}
+                </p>
               </DropdownMenuContent>
 
             </DropdownMenu>
@@ -2261,6 +2314,15 @@ function PositionsPage() {
                 ))}
               </ul>
             </div>
+          ) : null}
+          {pendingImport ? (
+            <p
+              role="status"
+              aria-live="polite"
+              className="text-support rounded-md border border-border bg-muted/40 px-3 py-2 text-muted-foreground"
+            >
+              {summarizeImportConflicts(pendingImport.problems, pendingImport.rekeyed)}
+            </p>
           ) : null}
           {pendingImport && pendingImport.problems.length > 0 ? (
             <div className="text-support rounded-md border border-border bg-muted/40 p-3">

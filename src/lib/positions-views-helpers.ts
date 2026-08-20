@@ -71,3 +71,15 @@ export function validateViewName(
 
   return { ok: true, name };
 }
+
+/**
+ * Focus-trap step for the Views menu: given the number of focusable nodes and
+ * the index of the currently focused one, returns the next index for Tab
+ * (shift = false) or Shift+Tab, wrapping at both ends. Returns -1 when there is
+ * nothing focusable.
+ */
+export function focusTrapNext(count: number, current: number, shift: boolean): number {
+  if (count <= 0) return -1;
+  const from = current < 0 ? (shift ? 0 : -1) : current;
+  return (from + (shift ? -1 : 1) + count) % count;
+}

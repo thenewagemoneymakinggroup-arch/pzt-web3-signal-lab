@@ -61,14 +61,53 @@ const fileSchema = z.object({
 
 export type ImportProblem = { entry: string; detail: string };
 
+/** One duplicate id that was resolved by rekeying, so callers can show where it landed. */
+export type ImportRekey = { name: string; fromId: string; toId: string };
+
 export type ImportResult = {
   views: SavedView[];
   problems: ImportProblem[];
+  /** Duplicate ids that were rekeyed, in file order. */
+  rekeyed: ImportRekey[];
   /** Schema version detected in the file (0 when the file was a bare array). */
   schemaVersion: number;
   /** Human-readable notes about migrations applied to older formats. */
   warnings: string[];
 };
+
+/**
+ * Versioned, dated export filename, e.g.
+ * `pzt-saved-views-v2-2026-08-20-3-views.json`.
+ */
+export function viewsExportFilename(count: number, date = new Date()): string {
+  const stamp = date.toISOString().slice(0, 10);
+  return `pzt-saved-views-v${VIEWS_FILE_VERSION}-${stamp}-${count}-view${count === 1 ? "" : "s"}.json`;
+}
+
+/**
+ * One-line aria-live summary of how import conflicts were resolved: how many
+ * entries were skipped versus rekeyed, and which ids the rekeyed views landed on.
+ */
+export function summarizeImportConflicts(
+  problems: ImportProblem[],
+  rekeyed: ImportRekey[],
+): string {
+  if (problems.length === 0 && rekeyed.length === 0) {
+    return "No conflicts: every view in this file has a unique id and passed validation.";
+  }
+  const parts: string[] = [];
+  if (problems.length > 0) {
+    parts.push(`${problems.length} entr${problems.length === 1 ? "y" : "ies"} skipped`);
+  }
+  if (rekeyed.length > 0) {
+    parts.push(
+      `${rekeyed.length} view${rekeyed.length === 1 ? "" : "s"} rekeyed: ${rekeyed
+        .map((r) => `“${r.name}” moved from id ${r.fromId} to ${r.toId}`)
+        .join("; ")}`,
+    );
+  }
+  return `Conflict summary: ${parts.join(", ")}.`;
+}
 
 /**
  * Upgrades a pre-v2 (or bare-array) entry to the current saved-view shape by
@@ -168,6 +207,7 @@ export function parseViewsFileStrict(text: string): ImportResult {
   // rekeyed as "<id>--2", "<id>--3", … in file order so imports never collide.
   const seenIds = new Map<string, string[]>();
   const deduped: SavedView[] = [];
+  const rekeyed: ImportRekey[] = [];
   views.forEach((view) => {
     const names = seenIds.get(view.id);
     if (!names) {
@@ -182,12 +222,13 @@ export function parseViewsFileStrict(text: string): ImportResult {
       });
       return;
     }
-    const rekeyed = `${view.id}--${names.length + 1}`;
+    const newId = `${view.id}--${names.length + 1}`;
     names.push(view.name);
+    rekeyed.push({ name: view.name, fromId: view.id, toId: newId });
     warnings.push(
-      `Duplicate id "${view.id}" found; “${view.name}” was rekeyed to "${rekeyed}" so both views can be imported.`,
+      `Duplicate id "${view.id}" found; “${view.name}” was rekeyed to "${newId}" so both views can be imported.`,
     );
-    deduped.push({ ...view, id: rekeyed });
+    deduped.push({ ...view, id: newId });
   });
   views.length = 0;
   views.push(...deduped);
@@ -197,7 +238,7 @@ export function parseViewsFileStrict(text: string): ImportResult {
     throw new Error(`No valid saved views were found. ${detail}`);
   }
 
-  return { views, problems, schemaVersion, warnings };
+  return { views, problems, rekeyed, schemaVersion, warnings };
 }
 
 export type ImportPlan = {
