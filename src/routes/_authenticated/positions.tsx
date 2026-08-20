@@ -266,9 +266,13 @@ function PositionsPage() {
   const viewSearchRef = useRef<HTMLInputElement>(null);
   const viewsContentRef = useRef<HTMLDivElement>(null);
   const [viewHighlight, setViewHighlight] = useState(0);
+  const [viewHighlightActive, setViewHighlightActive] = useState(false);
+  const [viewHelpOpen, setViewHelpOpen] = useState(false);
+  const [pendingDeleteViewId, setPendingDeleteViewId] = useState<string | null>(null);
   const [viewsError, setViewsError] = useState("");
   const [cycleIndex, setCycleIndex] = useState<number | null>(null);
   const cycleRef = useRef<number | null>(null);
+
   const [pendingImport, setPendingImport] = useState<{
     fileName: string;
     views: SavedView[];
