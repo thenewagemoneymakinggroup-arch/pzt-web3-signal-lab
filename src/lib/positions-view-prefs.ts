@@ -36,6 +36,8 @@ export type PositionsViewPrefs = {
   density: Density;
   savedViews: SavedView[];
   activeViewId: string | null;
+  /** Name of the most recently applied saved view, kept so it can be highlighted after a reload. */
+  lastAppliedViewName: string | null;
 };
 
 const STORAGE_KEY = "pzt.positions.view";
