@@ -1202,9 +1202,15 @@ function PositionsPage() {
               )}
               {exporting ? "Exporting…" : "Export CSV"}
             </Button>
-            <DropdownMenu>
+            <DropdownMenu open={viewsOpen} onOpenChange={setViewsOpen}>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline" aria-label="Saved views">
+                <Button
+                  ref={viewsTriggerRef}
+                  size="sm"
+                  variant="outline"
+                  title="Saved views (Ctrl/Cmd + Shift + V)"
+                  aria-label="Saved views. Shortcut: Control or Command plus Shift plus V. Alt plus a number applies that saved view."
+                >
                   <Bookmark aria-hidden className="size-4" />
                   {savedViews.find((v) => v.id === activeViewId)?.name ?? "Views"}
                 </Button>
@@ -1216,13 +1222,14 @@ function PositionsPage() {
                     No saved views yet.
                   </p>
                 ) : (
-                  savedViews.map((view) => (
+                  savedViews.map((view, viewIndex) => (
                     <div key={view.id} className="flex items-center gap-1 px-1">
                       <DropdownMenuItem
                         className="min-w-0 flex-1"
-                        aria-label={`Apply saved view ${view.name}`}
+                        aria-label={`Apply saved view ${view.name}${viewIndex < 9 ? `. Shortcut Alt plus ${viewIndex + 1}` : ""}`}
                         aria-current={activeViewId === view.id ? "true" : undefined}
                         onSelect={() => applyView(view.id)}
+
                       >
                         <span className="truncate">{view.name}</span>
                       </DropdownMenuItem>
