@@ -57,6 +57,7 @@ export const DEFAULT_PREFS: PositionsViewPrefs = {
   density: "comfortable",
   savedViews: [],
   activeViewId: null,
+  lastAppliedViewName: null,
 };
 
 function sortKeyOf(value: unknown, fallback: SortKey): SortKey {
@@ -108,6 +109,10 @@ function parse(raw: string | null): PositionsViewPrefs {
       density: value.density === "compact" ? "compact" : "comfortable",
       savedViews: parseSavedViews(value.savedViews),
       activeViewId: typeof value.activeViewId === "string" ? value.activeViewId : null,
+      lastAppliedViewName:
+        typeof value.lastAppliedViewName === "string"
+          ? value.lastAppliedViewName.slice(0, 60)
+          : null,
     };
   } catch {
     return DEFAULT_PREFS;
