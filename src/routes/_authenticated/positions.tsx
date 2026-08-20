@@ -462,7 +462,80 @@ function PositionsPage() {
       );
   };
 
+  /** Downloads every saved view as a portable JSON file. */
+  const exportViews = () => {
+    if (savedViews.length === 0) {
+      toast.error("No saved views to export");
+      setStatusMessage("Export cancelled — there are no saved views yet.");
+      return;
+    }
+    try {
+      downloadJson(
+        `pzt-positions-views-${new Date().toISOString().slice(0, 10)}.json`,
+        buildViewsFile(savedViews),
+      );
+      setStatusMessage(`Exported ${savedViews.length} saved views to a JSON file.`);
+      toast.success(`Exported ${savedViews.length} saved view${savedViews.length === 1 ? "" : "s"}`);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "Unknown error";
+      setStatusMessage(`Saved views export failed. ${reason}`);
+      toast.error("Could not export saved views", { description: reason });
+    }
+  };
 
+  /** Reads a previously exported file and merges its views into the current set. */
+  const importViews = async (file: File) => {
+    try {
+      const imported = parseViewsFile(await file.text());
+      const before = savedViews;
+      const { views, added } = mergeViews(before, imported);
+      setPrefs((prev) => ({ ...prev, savedViews: views }));
+      setStatusMessage(`Imported ${added} saved view${added === 1 ? "" : "s"}. Undo is available.`);
+      const restore = () => {
+        setPrefs((prev) => ({ ...prev, savedViews: before }));
+        setStatusMessage("Saved views import undone.");
+      };
+      registerUndo(`Imported ${added} saved views.`, restore);
+      toast.success(`Imported ${added} saved view${added === 1 ? "" : "s"}`, {
+        action: {
+          label: "Undo",
+          onClick: () => {
+            undoRef.current = null;
+            restore();
+          },
+        },
+      });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "Unknown error";
+      setStatusMessage(`Saved views import failed. ${reason}`);
+      toast.error("Could not import saved views", { description: reason });
+    }
+  };
+
+  applyViewRef.current = applyView;
+  savedViewsRef.current = savedViews;
+
+  // Keyboard shortcuts: Ctrl/Cmd + Shift + V opens the Views menu; Alt + 1…9 applies a saved view.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === "v") {
+        event.preventDefault();
+        setViewsOpen(true);
+        requestAnimationFrame(() => viewsTriggerRef.current?.focus());
+        return;
+      }
+      if (event.altKey && !event.metaKey && !event.ctrlKey && /^[1-9]$/.test(event.key)) {
+        const view = savedViewsRef.current[Number(event.key) - 1];
+        if (!view) return;
+        event.preventDefault();
+        applyViewRef.current?.(view.id);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
 
   const applySort = (key: SortKey, dir: SortDir) => {
