@@ -10,6 +10,7 @@ export type PositionsViewPrefs = {
   statusFilter: StatusFilter;
   search: string;
   selectedId: string | null;
+  scrollY: number;
 };
 
 const STORAGE_KEY = "pzt.positions.view";
@@ -23,6 +24,7 @@ export const DEFAULT_PREFS: PositionsViewPrefs = {
   statusFilter: "all",
   search: "",
   selectedId: null,
+  scrollY: 0,
 };
 
 function parse(raw: string | null): PositionsViewPrefs {
@@ -39,6 +41,10 @@ function parse(raw: string | null): PositionsViewPrefs {
         : DEFAULT_PREFS.statusFilter,
       search: typeof value.search === "string" ? value.search.slice(0, 120) : "",
       selectedId: typeof value.selectedId === "string" ? value.selectedId : null,
+      scrollY:
+        typeof value.scrollY === "number" && Number.isFinite(value.scrollY) && value.scrollY >= 0
+          ? value.scrollY
+          : 0,
     };
   } catch {
     return DEFAULT_PREFS;
@@ -46,7 +52,7 @@ function parse(raw: string | null): PositionsViewPrefs {
 }
 
 /**
- * Persists the positions list view (sort column, direction, status filter, search, selected row) to
+ * Persists the positions list view (sort column, direction, status filter, search, selected row, scroll offset) to
  * localStorage so it survives reloads and future sessions. Reads happen after
  * hydration to keep SSR markup stable.
  */
