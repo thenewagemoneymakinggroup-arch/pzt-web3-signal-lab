@@ -1482,7 +1482,7 @@ function PositionsPage() {
                     aria-label="Search saved views by name. Press slash to return here, Escape to close the menu."
                     aria-describedby="view-filter-count"
                     aria-activedescendant={
-                      visibleViews[viewHighlight]
+                      viewHighlightActive && visibleViews[viewHighlight]
                         ? `view-option-${visibleViews[viewHighlight]!.id}`
                         : undefined
                     }
@@ -1490,7 +1490,9 @@ function PositionsPage() {
                     onChange={(event) => {
                       setViewSearch(event.target.value);
                       setViewHighlight(0);
+                      setViewHighlightActive(false);
                     }}
+
                     onKeyDown={(event) => {
                       // Let the field own typing; Radix menu typeahead would swallow it.
                       if (event.key !== "Escape" && event.key !== "Tab") event.stopPropagation();
