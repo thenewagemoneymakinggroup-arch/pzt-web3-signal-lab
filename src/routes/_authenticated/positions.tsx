@@ -301,8 +301,10 @@ function PositionsPage() {
     replaced: number;
     problems: ImportProblem[];
     warnings: string[];
+    rekeyed: ImportRekey[];
     schemaVersion: number;
   } | null>(null);
+  const [viewsDropActive, setViewsDropActive] = useState(false);
 
 
   const setStatusFilter = (value: StatusFilter) =>
@@ -647,12 +649,14 @@ function PositionsPage() {
       return;
     }
     try {
-      downloadJson(
-        `pzt-positions-views-${new Date().toISOString().slice(0, 10)}.json`,
-        buildViewsFile(savedViews),
+      const filename = viewsExportFilename(savedViews.length);
+      downloadJson(filename, buildViewsFile(savedViews));
+      setStatusMessage(
+        `Exported ${savedViews.length} saved view${savedViews.length === 1 ? "" : "s"} as ${filename}, schema version ${VIEWS_FILE_VERSION}. Check your downloads folder.`,
       );
-      setStatusMessage(`Exported ${savedViews.length} saved views to a JSON file.`);
-      toast.success(`Exported ${savedViews.length} saved view${savedViews.length === 1 ? "" : "s"}`);
+      toast.success(`Exported ${savedViews.length} saved view${savedViews.length === 1 ? "" : "s"}`, {
+        description: filename,
+      });
     } catch (error) {
       const reason = error instanceof Error ? error.message : "Unknown error";
       setStatusMessage(`Saved views export failed. ${reason}`);
@@ -695,7 +699,7 @@ function PositionsPage() {
         failImport("The file could not be read. It may be corrupted or unavailable.");
         return;
       }
-      const { views, problems, warnings, schemaVersion } = parseViewsFileStrict(text);
+      const { views, problems, warnings, rekeyed, schemaVersion } = parseViewsFileStrict(text);
       const plan = planImport(savedViews, views);
       setPendingImport({
         fileName: file.name,
@@ -704,6 +708,7 @@ function PositionsPage() {
         replaced: plan.replaced.length,
         problems,
         warnings,
+        rekeyed,
         schemaVersion,
       });
       setStatusMessage(
@@ -1600,9 +1605,8 @@ function PositionsPage() {
                     if (nodes.length === 0) return;
                     event.preventDefault();
                     const current = nodes.indexOf(document.activeElement as HTMLElement);
-                    const next =
-                      (current + (event.shiftKey ? -1 : 1) + nodes.length) % nodes.length;
-                    nodes[next]?.focus();
+                    const next = focusTrapNext(nodes.length, current, event.shiftKey);
+                    if (next >= 0) nodes[next]?.focus();
                   }
                 }}
               >
