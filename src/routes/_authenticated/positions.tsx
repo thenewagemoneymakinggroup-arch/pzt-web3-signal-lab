@@ -753,6 +753,115 @@ function PositionsPage() {
     );
   };
 
+  /** Starts inline renaming of a saved view row without leaving the Views menu. */
+  const startInlineRename = (id: string) => {
+    const view = savedViews.find((v) => v.id === id);
+    if (!view) return;
+    setInlineRenameId(id);
+    setInlineRenameValue(view.name);
+    setStatusMessage(
+      `Editing the name of saved view “${view.name}” inline. Type a new name, press Enter to save it or Escape to cancel.`,
+    );
+  };
+
+  /** Cancels inline renaming and returns focus to the saved view row. */
+  const cancelInlineRename = (announce = true) => {
+    const id = inlineRenameId;
+    const view = savedViews.find((v) => v.id === id);
+    setInlineRenameId(null);
+    setInlineRenameValue("");
+    if (announce) {
+      setStatusMessage(
+        view
+          ? `Inline rename cancelled. Saved view “${view.name}” keeps its name.`
+          : "Inline rename cancelled.",
+      );
+    }
+    if (id) requestAnimationFrame(() => document.getElementById(`view-option-${id}`)?.focus());
+  };
+
+  /** Commits an inline rename, announcing the new name or the validation error. */
+  const commitInlineRename = () => {
+    const id = inlineRenameId;
+    if (!id) return;
+    const target = savedViews.find((v) => v.id === id);
+    const check = validateViewName(inlineRenameValue, savedViews, id);
+    if (!check.ok) {
+      setStatusMessage(check.error);
+      return;
+    }
+    const name = check.name;
+    const before = savedViews;
+    setPrefs((prev) => ({
+      ...prev,
+      savedViews: prev.savedViews.map((v) => (v.id === id ? { ...v, name } : v)),
+      lastAppliedViewName:
+        prev.lastAppliedViewName === target?.name ? name : prev.lastAppliedViewName,
+    }));
+    setInlineRenameId(null);
+    setInlineRenameValue("");
+    setStatusMessage(
+      `Saved view renamed from “${target?.name ?? name}” to “${name}”. It stays highlighted in the Views menu. Undo is available.`,
+    );
+    requestAnimationFrame(() => document.getElementById(`view-option-${id}`)?.focus());
+    offerViewUndo(
+      `Renamed view to “${name}”`,
+      `Rename undone. The view is called “${target?.name ?? name}” again.`,
+      { savedViews: before, lastAppliedViewName: prefs.lastAppliedViewName },
+    );
+  };
+
+  /** Ticks or unticks a saved view for bulk actions. */
+  const toggleViewSelection = (id: string) => {
+    const view = savedViews.find((v) => v.id === id);
+    if (!view) return;
+    const wasSelected = selectedViewIds.includes(id);
+    const next = wasSelected
+      ? selectedViewIds.filter((v) => v !== id)
+      : [...selectedViewIds, id];
+    setSelectedViewIds(next);
+    setStatusMessage(
+      `Saved view “${view.name}” ${wasSelected ? "removed from" : "added to"} the selection. ${next.length} view${next.length === 1 ? "" : "s"} selected.`,
+    );
+  };
+
+  /** Selects every saved view currently matching the search filter. */
+  const selectAllVisibleViews = () => {
+    if (visibleViews.length === 0) {
+      setStatusMessage("No saved views match the current search, so nothing was selected.");
+      return;
+    }
+    const ids = visibleViews.map((v) => v.id);
+    const allSelected = ids.every((id) => selectedViewIds.includes(id));
+    setSelectedViewIds(allSelected ? [] : ids);
+    setStatusMessage(
+      allSelected
+        ? "Selection cleared. No saved views are selected."
+        : `${ids.length} filtered saved view${ids.length === 1 ? "" : "s"} selected. Press Alt plus D to delete the selection.`,
+    );
+  };
+
+  const clearViewSelection = () => {
+    setSelectedViewIds([]);
+    setStatusMessage("Selection cleared. No saved views are selected.");
+  };
+
+  /** Opens the bulk delete confirmation dialog for the current selection. */
+  const requestBulkDelete = () => {
+    if (selectedViewIds.length === 0) {
+      setStatusMessage(
+        "Bulk delete is unavailable — select saved views first with Alt plus S, or Alt plus A to select every match.",
+      );
+      return;
+    }
+    setViewsOpen(false);
+    setBulkDeleteOpen(true);
+    setStatusMessage(
+      `Confirm deletion of ${selectedViewIds.length} selected saved view${selectedViewIds.length === 1 ? "" : "s"}, or cancel to keep them.`,
+    );
+  };
+
+
   /** Downloads every saved view as a portable JSON file. */
   const exportViews = () => {
     if (savedViews.length === 0) {
