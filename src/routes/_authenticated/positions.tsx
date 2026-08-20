@@ -22,6 +22,8 @@ import {
   Search,
   Trash2,
   Upload,
+  X,
+
 
 } from "lucide-react";
 
@@ -262,6 +264,8 @@ function PositionsPage() {
   const savedViewsRef = useRef<SavedView[]>([]);
   const [viewSearch, setViewSearch] = useState("");
   const viewSearchRef = useRef<HTMLInputElement>(null);
+  const viewsContentRef = useRef<HTMLDivElement>(null);
+  const [viewHighlight, setViewHighlight] = useState(0);
   const [viewsError, setViewsError] = useState("");
   const [cycleIndex, setCycleIndex] = useState<number | null>(null);
   const cycleRef = useRef<number | null>(null);
@@ -420,6 +424,11 @@ function PositionsPage() {
       setSavingView(false);
       setRenamingViewId(null);
       setViewName("");
+      setPrefs((prev) => ({
+        ...prev,
+        lastAppliedViewName:
+          prev.lastAppliedViewName === target?.name ? name : prev.lastAppliedViewName,
+      }));
       setStatusMessage(
         `View “${target?.name ?? name}” renamed to “${name}”. Undo is available.`,
       );
@@ -541,6 +550,8 @@ function PositionsPage() {
       ...prev,
       savedViews: prev.savedViews.filter((v) => v.id !== id),
       activeViewId: prev.activeViewId === id ? null : prev.activeViewId,
+      lastAppliedViewName:
+        prev.lastAppliedViewName === view.name ? null : prev.lastAppliedViewName,
     }));
     setStatusMessage(
       `View “${view.name}” deleted.${wasActive ? " Filters and visible columns are no longer bound to a saved view." : ""} Undo is available.`,
@@ -548,7 +559,11 @@ function PositionsPage() {
     offerViewUndo(
       `Deleted view “${view.name}”`,
       `View “${view.name}” restored.`,
-      { savedViews: before, activeViewId: wasActive ? id : activeViewId },
+      {
+        savedViews: before,
+        activeViewId: wasActive ? id : activeViewId,
+        lastAppliedViewName: prefs.lastAppliedViewName,
+      },
     );
   };
 
@@ -678,12 +693,33 @@ function PositionsPage() {
   }, []);
 
 
+  /** Resets the Views menu search and re-announces the matching count. */
+  const clearViewSearch = () => {
+    setViewSearch("");
+    setViewHighlight(0);
+    setStatusMessage(
+      `Views search cleared. ${savedViews.length} saved view${savedViews.length === 1 ? "" : "s"} shown.`,
+    );
+    requestAnimationFrame(() => viewSearchRef.current?.focus());
+  };
+
   // Opening the Views menu (by click or shortcut) puts the caret straight in the search box.
   useEffect(() => {
     if (!viewsOpen) return;
+    setViewHighlight(0);
     const frame = requestAnimationFrame(() => viewSearchRef.current?.focus());
     return () => cancelAnimationFrame(frame);
   }, [viewsOpen]);
+
+  // If the remembered "last applied" view has disappeared, say so and forget it.
+  useEffect(() => {
+    if (!viewsOpen || !prefs.lastAppliedViewName) return;
+    if (savedViews.some((v) => v.name === prefs.lastAppliedViewName)) return;
+    setStatusMessage(
+      `The last applied view “${prefs.lastAppliedViewName}” no longer exists and has been cleared.`,
+    );
+    setPrefs((prev) => ({ ...prev, lastAppliedViewName: null }));
+  }, [viewsOpen, prefs.lastAppliedViewName, savedViews, setPrefs]);
 
   const applySort = (key: SortKey, dir: SortDir) => {
     setPrefs((prev) => ({ ...prev, sortKey: key, sortDir: dir, activeViewId: null }));
@@ -1368,6 +1404,7 @@ function PositionsPage() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
+                ref={viewsContentRef}
                 align="end"
                 className="w-72"
                 onEscapeKeyDown={(event) => {
@@ -1379,6 +1416,27 @@ function PositionsPage() {
                   if (event.key === "/" && event.target !== viewSearchRef.current) {
                     event.preventDefault();
                     viewSearchRef.current?.focus();
+                    return;
+                  }
+                  // Ctrl/Cmd + Backspace clears the search from anywhere in the menu.
+                  if ((event.metaKey || event.ctrlKey) && event.key === "Backspace") {
+                    event.preventDefault();
+                    clearViewSearch();
+                    return;
+                  }
+                  // Focus trap: Tab / Shift+Tab cycle within the menu only.
+                  if (event.key === "Tab") {
+                    const nodes = Array.from(
+                      viewsContentRef.current?.querySelectorAll<HTMLElement>(
+                        'input, button, [role="menuitem"], [role="menuitemcheckbox"]',
+                      ) ?? [],
+                    ).filter((node) => node.getAttribute("aria-disabled") !== "true");
+                    if (nodes.length === 0) return;
+                    event.preventDefault();
+                    const current = nodes.indexOf(document.activeElement as HTMLElement);
+                    const next =
+                      (current + (event.shiftKey ? -1 : 1) + nodes.length) % nodes.length;
+                    nodes[next]?.focus();
                   }
                 }}
               >
@@ -1396,8 +1454,16 @@ function PositionsPage() {
                     placeholder="Find a view…"
                     aria-label="Search saved views by name. Press slash to return here, Escape to close the menu."
                     aria-describedby="view-filter-count"
+                    aria-activedescendant={
+                      visibleViews[viewHighlight]
+                        ? `view-option-${visibleViews[viewHighlight]!.id}`
+                        : undefined
+                    }
                     value={viewSearch}
-                    onChange={(event) => setViewSearch(event.target.value)}
+                    onChange={(event) => {
+                      setViewSearch(event.target.value);
+                      setViewHighlight(0);
+                    }}
                     onKeyDown={(event) => {
                       // Let the field own typing; Radix menu typeahead would swallow it.
                       if (event.key !== "Escape" && event.key !== "Tab") event.stopPropagation();
@@ -1406,16 +1472,44 @@ function PositionsPage() {
                         cancelPendingView();
                         return;
                       }
+                      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                        event.preventDefault();
+                        if (visibleViews.length === 0) return;
+                        const next =
+                          (viewHighlight +
+                            (event.key === "ArrowDown" ? 1 : -1) +
+                            visibleViews.length) %
+                          visibleViews.length;
+                        setViewHighlight(next);
+                        setStatusMessage(
+                          `Saved view ${next + 1} of ${visibleViews.length}: “${visibleViews[next]!.name}”. Press Enter to apply it.`,
+                        );
+                        return;
+                      }
                       if (event.key === "Enter") {
                         event.preventDefault();
-                        const first = visibleViews[0];
-                        if (first) {
+                        const target = visibleViews[viewHighlight] ?? visibleViews[0];
+                        if (target) {
                           setViewsOpen(false);
-                          applyView(first.id);
+                          applyView(target.id);
                         }
                       }
                     }}
                   />
+                  {viewSearch ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="mt-1 h-8 w-full justify-start"
+                      title="Clear search (Ctrl/Cmd + Backspace)"
+                      aria-label="Clear saved views search. Shortcut: Control or Command plus Backspace."
+                      onClick={clearViewSearch}
+                    >
+                      <X aria-hidden className="size-4" />
+                      Clear search
+                    </Button>
+                  ) : null}
                   <p
                     id="view-filter-count"
                     role="status"
@@ -1444,10 +1538,12 @@ function PositionsPage() {
                   visibleViews.map((view, viewIndex) => (
                     <div key={view.id} className="flex items-center gap-1 px-1">
                       <DropdownMenuItem
+                        id={`view-option-${view.id}`}
                         className={cn(
                           "min-w-0 flex-1",
                           view.name === lastAppliedViewName &&
                             "text-primary ring-1 ring-inset ring-primary/50",
+                          viewIndex === viewHighlight && "bg-accent text-accent-foreground",
                         )}
                         aria-label={`Apply saved view ${view.name}${viewIndex < 9 ? `. Shortcut Alt plus ${viewIndex + 1}` : ""}${view.name === lastAppliedViewName ? ". Last applied view" : ""}${cycleIndex === viewIndex ? ". Currently focused by keyboard cycle" : ""}`}
                         aria-current={activeViewId === view.id ? "true" : undefined}
