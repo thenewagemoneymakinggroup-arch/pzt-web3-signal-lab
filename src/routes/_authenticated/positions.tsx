@@ -2260,7 +2260,12 @@ function PositionsPage() {
               maxLength={60}
               value={viewName}
               placeholder="e.g. Open longs by P/L"
-              onChange={(event) => setViewName(event.target.value)}
+              aria-invalid={viewNameError !== "" || undefined}
+              aria-describedby="view-name-error"
+              onChange={(event) => {
+                setViewName(event.target.value);
+                setViewNameError("");
+              }}
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
                   event.preventDefault();
@@ -2268,12 +2273,36 @@ function PositionsPage() {
                 }
               }}
             />
+            <p
+              id="view-name-error"
+              role="alert"
+              aria-live="assertive"
+              className="text-support mt-1 text-destructive"
+            >
+              {viewNameError}
+            </p>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setSavingView(false)}>
+            <Button
+              variant="outline"
+              aria-label={
+                renamingViewId
+                  ? "Cancel rename and keep the current view name"
+                  : "Cancel saving this view"
+              }
+              onClick={() => setSavingView(false)}
+            >
               Cancel
             </Button>
-            <Button disabled={viewName.trim() === ""} onClick={saveCurrentView}>
+            <Button
+              disabled={viewName.trim() === ""}
+              aria-label={
+                renamingViewId
+                  ? `Confirm rename to ${viewName.trim() || "new name"}`
+                  : "Save this view"
+              }
+              onClick={saveCurrentView}
+            >
               {renamingViewId ? "Rename view" : "Save view"}
             </Button>
           </DialogFooter>
