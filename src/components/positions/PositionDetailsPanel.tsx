@@ -18,7 +18,7 @@ function Row({
 }: {
   label: string;
   value: string;
-  hint?: string;
+  hint?: string | undefined;
   tone?: "neutral" | "positive" | "negative";
 }) {
   return (
