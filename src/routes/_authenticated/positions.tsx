@@ -1458,13 +1458,20 @@ function PositionsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <Dialog open={savingView} onOpenChange={setSavingView}>
+      <Dialog
+        open={savingView}
+        onOpenChange={(open) => {
+          setSavingView(open);
+          if (!open) setRenamingViewId(null);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Save this view</DialogTitle>
+            <DialogTitle>{renamingViewId ? "Rename this view" : "Save this view"}</DialogTitle>
             <DialogDescription>
-              Stores the current status filter, search, sort order, and visible columns under a name
-              you can switch back to instantly.
+              {renamingViewId
+                ? "Give this saved view a new name. Its filters, sort order, and visible columns stay the same."
+                : "Stores the current status filter, search, sort order, and visible columns under a name you can switch back to instantly."}
             </DialogDescription>
           </DialogHeader>
           <div>
@@ -1490,11 +1497,12 @@ function PositionsPage() {
               Cancel
             </Button>
             <Button disabled={viewName.trim() === ""} onClick={saveCurrentView}>
-              Save view
+              {renamingViewId ? "Rename view" : "Save view"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
 
     </PageContainer>
   );
