@@ -495,13 +495,30 @@ function PositionsPage() {
   const startRenameView = (id: string) => {
     const view = savedViews.find((v) => v.id === id);
     if (!view) return;
+    renameReturnIdRef.current = id;
     setRenamingViewId(id);
     setViewName(view.name);
     setViewNameError("");
     setSavingView(true);
     setStatusMessage(
-      `Rename dialog open for saved view “${view.name}”. Type a new name, then confirm with Rename view or cancel to keep the current name.`,
+      `Rename dialog open for saved view “${view.name}”. Type a new name, then confirm with Rename view or cancel to keep the current name. Focus stays inside the dialog until you confirm or cancel.`,
     );
+  };
+
+  /**
+   * Returns focus after the rename dialog closes: to the saved view row it was
+   * opened from when the Views menu is still open, otherwise to the Views button.
+   */
+  const restoreRenameFocus = () => {
+    const id = renameReturnIdRef.current;
+    renameReturnIdRef.current = null;
+    requestAnimationFrame(() => {
+      const option = id
+        ? document.getElementById(`view-option-${id}`)
+        : null;
+      if (option) option.focus();
+      else viewsTriggerRef.current?.focus();
+    });
   };
 
   /**
