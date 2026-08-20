@@ -39,9 +39,8 @@ type PositionInput = {
   notes: string | null;
 };
 
-type FieldErrors = Partial<
-  Record<"market" | "chain" | "size" | "entry" | "current" | "notes", string>
->;
+type FieldKey = "market" | "chain" | "size" | "entry" | "current" | "notes";
+type FieldErrors = { [K in FieldKey]?: string | undefined };
 
 function validateNumber(raw: string, label: string, required: boolean): string | undefined {
   if (raw.trim() === "") return required ? `${label} is required.` : undefined;
@@ -53,7 +52,7 @@ function validateNumber(raw: string, label: string, required: boolean): string |
   return undefined;
 }
 
-function FieldError({ id, message }: { id: string; message?: string }) {
+function FieldError({ id, message }: { id: string; message?: string | undefined }) {
   if (!message) return null;
   return (
     <p id={id} role="alert" className="text-support text-destructive">
@@ -75,6 +74,14 @@ export function PositionFormDialog() {
 
   const queryClient = useQueryClient();
   const create = useServerFn(createPosition);
+
+  function clearError(key: FieldKey) {
+    setErrors((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }
 
   function resetForm() {
     setMarket("");
@@ -177,7 +184,7 @@ export function PositionFormDialog() {
               className={cn(invalid("market") && errorRing)}
               onChange={(e) => {
                 setMarket(e.target.value);
-                if (errors.market) setErrors((p) => ({ ...p, market: undefined }));
+                if (errors.market) clearError("market");
               }}
             />
             <FieldError id="market-error" message={errors.market} />
@@ -227,7 +234,7 @@ export function PositionFormDialog() {
                 className={cn(invalid("size") && errorRing)}
                 onChange={(e) => {
                   setSize(e.target.value);
-                  if (errors.size) setErrors((p) => ({ ...p, size: undefined }));
+                  if (errors.size) clearError("size");
                 }}
               />
               <FieldError id="size-error" message={errors.size} />
@@ -246,7 +253,7 @@ export function PositionFormDialog() {
                 className={cn(invalid("entry") && errorRing)}
                 onChange={(e) => {
                   setEntry(e.target.value);
-                  if (errors.entry) setErrors((p) => ({ ...p, entry: undefined }));
+                  if (errors.entry) clearError("entry");
                 }}
               />
               <FieldError id="entry-error" message={errors.entry} />
@@ -265,7 +272,7 @@ export function PositionFormDialog() {
                 className={cn(invalid("current") && errorRing)}
                 onChange={(e) => {
                   setCurrent(e.target.value);
-                  if (errors.current) setErrors((p) => ({ ...p, current: undefined }));
+                  if (errors.current) clearError("current");
                 }}
               />
               <FieldError id="current-error" message={errors.current} />
@@ -283,7 +290,7 @@ export function PositionFormDialog() {
               className={cn(invalid("notes") && errorRing)}
               onChange={(e) => {
                 setNotes(e.target.value);
-                if (errors.notes) setErrors((p) => ({ ...p, notes: undefined }));
+                if (errors.notes) clearError("notes");
               }}
             />
             {errors.notes ? (
