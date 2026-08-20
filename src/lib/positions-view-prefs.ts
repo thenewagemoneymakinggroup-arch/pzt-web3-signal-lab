@@ -74,5 +74,5 @@ export function usePositionsViewPrefs() {
     }
   }, [hydrated, prefs]);
 
-  return { prefs, setPrefs };
+  return { prefs, setPrefs, hydrated };
 }

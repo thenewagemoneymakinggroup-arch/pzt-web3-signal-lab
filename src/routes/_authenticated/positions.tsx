@@ -167,7 +167,7 @@ function PositionsPage() {
   const fetchPositions = useServerFn(listPositions);
   const queryClient = useQueryClient();
 
-  const { prefs, setPrefs } = usePositionsViewPrefs();
+  const { prefs, setPrefs, hydrated } = usePositionsViewPrefs();
   const { sortKey, sortDir, statusFilter } = prefs;
   const search = prefs.search;
   const setSearch = (value: string) => setPrefs((prev) => ({ ...prev, search: value }));
@@ -178,6 +178,9 @@ function PositionsPage() {
   const [sortAnnouncement, setSortAnnouncement] = useState("");
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [undoHint, setUndoHint] = useState("");
+  const undoRef = useRef<(() => void) | null>(null);
+  const restoredScrollRef = useRef(false);
   const detailsRef = useRef<HTMLDivElement>(null);
   const userSelectedRef = useRef(false);
 
@@ -243,12 +246,13 @@ function PositionsPage() {
     onMutate: (input) => setPendingId(input.id),
     onSuccess: async (_data, input) => {
       const previous = input.status === "closed" ? "open" : "closed";
-      toast.success(input.status === "closed" ? "Position closed" : "Position reopened", {
-        action: {
-          label: "Undo",
-          onClick: () => statusMutation.mutate({ id: input.id, status: previous }),
-        },
+      const revert = () => statusMutation.mutate({ id: input.id, status: previous });
+      const title = input.status === "closed" ? "Position closed" : "Position reopened";
+      toast.success(title, {
+        description: "Undo with Ctrl/Cmd + Z",
+        action: { label: "Undo", onClick: revert },
       });
+      registerUndo(`${title}.`, revert);
       await queryClient.invalidateQueries({ queryKey: ["positions"] });
     },
     onError: (error: unknown, input) => {
@@ -268,12 +272,12 @@ function PositionsPage() {
     onMutate: (input) => setPendingId(input.id),
     onSuccess: async (_data, input) => {
       const snapshot = input.snapshot;
+      const revert = () => restoreMutation.mutate(snapshot);
       toast.success("Position removed", {
-        action: {
-          label: "Undo",
-          onClick: () => restoreMutation.mutate(snapshot),
-        },
+        description: "Undo with Ctrl/Cmd + Z",
+        action: { label: "Undo", onClick: revert },
       });
+      registerUndo("Position removed.", revert);
       if (selectedId === input.id) setSelectedId(null);
       await queryClient.invalidateQueries({ queryKey: ["positions"] });
     },
@@ -325,6 +329,66 @@ function PositionsPage() {
     if (!query.isSuccess || !selectedId) return;
     if (!rows.some((row) => row.id === selectedId)) setSelectedId(null);
   }, [query.isSuccess, rows, selectedId]);
+
+  // Save the scroll offset (throttled to one frame) so a reload returns here.
+  useEffect(() => {
+    if (!hydrated) return;
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        setPrefs((prev) => ({ ...prev, scrollY: Math.round(window.scrollY) }));
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [hydrated, setPrefs]);
+
+  // Restore the previous view once rows are on screen: prefer the selected row.
+  useEffect(() => {
+    if (!hydrated || restoredScrollRef.current || !query.isSuccess) return;
+    restoredScrollRef.current = true;
+    const targetY = prefs.scrollY;
+    const id = prefs.selectedId;
+    requestAnimationFrame(() => {
+      const row = id
+        ? Array.from(document.querySelectorAll<HTMLElement>(`[data-row-trigger="${id}"]`)).find(
+            (el) => el.offsetParent !== null,
+          )
+        : undefined;
+      if (row) row.scrollIntoView({ block: "center" });
+      else if (targetY > 0) window.scrollTo({ top: targetY });
+    });
+  }, [hydrated, query.isSuccess, prefs.scrollY, prefs.selectedId]);
+
+  // Keyboard shortcut for the most recent Undo action (Cmd/Ctrl + Z).
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z") return;
+      const target = event.target as HTMLElement | null;
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      const undo = undoRef.current;
+      if (!undo) return;
+      event.preventDefault();
+      undoRef.current = null;
+      setUndoHint("Undoing the last change.");
+      undo();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const registerUndo = (label: string, action: () => void) => {
+    undoRef.current = action;
+    setUndoHint(`${label} Press Control or Command plus Z to undo.`);
+    window.setTimeout(() => {
+      if (undoRef.current === action) undoRef.current = null;
+    }, 15000);
+  };
 
   const focusRowTrigger = (id: string) => {
     const candidates = Array.from(
@@ -392,6 +456,12 @@ function PositionsPage() {
     } catch (error) {
       toast.error(errorMessage(error, "Export failed"), {
         id: pending,
+        description: `Filters kept: ${statusFilter} status, sorted by ${
+          SORT_COLUMNS.find((c) => c.key === sortKey)!.label
+        } (${sortDir === "asc" ? "ascending" : "descending"})${
+          term ? `, search “${search.trim()}”` : ""
+        }.`,
+        duration: 10000,
         action: { label: "Retry", onClick: () => void exportCsv() },
       });
     } finally {
@@ -450,6 +520,9 @@ function PositionsPage() {
       <p aria-live="polite" className="sr-only">
         {sortAnnouncement}
       </p>
+      <p aria-live="polite" className="sr-only">
+        {undoHint}
+      </p>
 
       {selected ? (
         <div
@@ -461,6 +534,30 @@ function PositionsPage() {
             if (event.key === "Escape") {
               event.stopPropagation();
               closeDetails();
+              return;
+            }
+            if (event.key !== "Tab") return;
+            const container = detailsRef.current;
+            if (!container) return;
+            const focusable = Array.from(
+              container.querySelectorAll<HTMLElement>(
+                'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+              ),
+            ).filter((el) => el.offsetParent !== null);
+            if (focusable.length === 0) {
+              event.preventDefault();
+              container.focus();
+              return;
+            }
+            const first = focusable[0]!;
+            const last = focusable[focusable.length - 1]!;
+            const active = document.activeElement as HTMLElement | null;
+            if (event.shiftKey && (active === first || active === container)) {
+              event.preventDefault();
+              last.focus();
+            } else if (!event.shiftKey && active === last) {
+              event.preventDefault();
+              first.focus();
             }
           }}
         >
