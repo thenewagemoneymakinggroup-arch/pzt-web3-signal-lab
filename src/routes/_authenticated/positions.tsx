@@ -242,7 +242,7 @@ function PositionsPage() {
   const [savingView, setSavingView] = useState(false);
   const [viewName, setViewName] = useState("");
   const [renamingViewId, setRenamingViewId] = useState<string | null>(null);
-  const columnFocusRef = useRef<ColumnId | null>(null);
+  const columnFocusRef = useRef<string | null>(null);
 
 
   const setStatusFilter = (value: StatusFilter) =>
