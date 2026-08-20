@@ -562,6 +562,8 @@ function PositionsPage() {
     setStatusMessage(
       `View “${view.name}” deleted.${wasActive ? " Filters and visible columns are no longer bound to a saved view." : ""} Undo is available.`,
     );
+    requestAnimationFrame(() => viewsTriggerRef.current?.focus());
+
     offerViewUndo(
       `Deleted view “${view.name}”`,
       `View “${view.name}” restored.`,
