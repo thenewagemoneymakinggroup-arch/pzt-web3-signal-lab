@@ -72,6 +72,43 @@ function errorMessage(error: unknown, fallback: string) {
 
 type StatusFilter = "all" | "open" | "closed";
 
+type SortKey = "status" | "market" | "size" | "created_at" | "pnl";
+type SortDir = "asc" | "desc";
+
+const SORT_COLUMNS: { key: SortKey; label: string; numeric?: boolean }[] = [
+  { key: "market", label: "Market" },
+  { key: "size", label: "Size", numeric: true },
+  { key: "created_at", label: "Opened" },
+  { key: "pnl", label: "P/L", numeric: true },
+  { key: "status", label: "Status" },
+];
+
+const shortDate = (value: string) =>
+  new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(
+    new Date(value),
+  );
+
+function compareRows(a: PositionRow, b: PositionRow, key: SortKey) {
+  switch (key) {
+    case "market":
+      return a.market.localeCompare(b.market);
+    case "status":
+      return a.status.localeCompare(b.status);
+    case "size":
+      return a.size - b.size;
+    case "created_at":
+      return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+    case "pnl": {
+      const av = pnl(a);
+      const bv = pnl(b);
+      if (av == null && bv == null) return 0;
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      return av - bv;
+    }
+  }
+}
+
 function PositionsPage() {
   const fetchPositions = useServerFn(listPositions);
   const queryClient = useQueryClient();
