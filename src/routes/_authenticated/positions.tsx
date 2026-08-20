@@ -11,11 +11,15 @@ import {
   ChevronDown,
   ChevronUp,
   Columns3,
+  Copy,
   Download,
   Loader2,
+  Pencil,
+  RotateCcw,
   Rows3,
   Search,
   Trash2,
+
 } from "lucide-react";
 
 import { toast } from "sonner";
@@ -48,6 +52,8 @@ import {
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
+  DropdownMenuItem,
+
   DropdownMenuContent,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -92,7 +98,9 @@ import {
 } from "@/lib/positions.functions";
 import { buildPositionsCsv, downloadCsv } from "@/lib/positions-csv";
 import {
+  DEFAULT_PREFS,
   usePositionsViewPrefs,
+
   type Density,
   type SavedView,
   type SortDir,
@@ -233,6 +241,9 @@ function PositionsPage() {
   const userSelectedRef = useRef(false);
   const [savingView, setSavingView] = useState(false);
   const [viewName, setViewName] = useState("");
+  const [renamingViewId, setRenamingViewId] = useState<string | null>(null);
+  const columnFocusRef = useRef<string | null>(null);
+
 
   const setStatusFilter = (value: StatusFilter) =>
     setPrefs((prev) => ({ ...prev, statusFilter: value, activeViewId: null }));
@@ -247,43 +258,115 @@ function PositionsPage() {
         ? prev.hiddenColumns.filter((c) => c !== id)
         : [...prev.hiddenColumns.filter((c) => c !== id), id],
     }));
-  const resetColumns = () =>
+  const resetColumns = () => {
     setPrefs((prev) => ({
       ...prev,
       hiddenColumns: DEFAULT_HIDDEN_COLUMNS,
       columnOrder: orderColumns([]),
       activeViewId: null,
     }));
+    setStatusMessage("Columns reset to defaults. Visible fields and order changed.");
+  };
+
+  /** Restores every layout preference: filters, search, sort, columns, order, and density. */
+  const resetLayout = () => {
+    setPrefs((prev) => ({
+      ...prev,
+      sortKey: DEFAULT_PREFS.sortKey,
+      sortDir: DEFAULT_PREFS.sortDir,
+      statusFilter: DEFAULT_PREFS.statusFilter,
+      search: DEFAULT_PREFS.search,
+      hiddenColumns: DEFAULT_HIDDEN_COLUMNS,
+      columnOrder: orderColumns([]),
+      density: DEFAULT_PREFS.density,
+      activeViewId: null,
+    }));
+    setStatusMessage(
+      "Table reset to defaults. Filters, sort order, visible columns, column order, and row density restored.",
+    );
+    toast.success("Table layout reset to defaults");
+  };
 
   const columnOrder = orderColumns(prefs.columnOrder);
-  const nudgeColumn = (id: ColumnId, delta: -1 | 1) =>
+  const nudgeColumn = (id: ColumnId, delta: -1 | 1) => {
+    const order = orderColumns(prefs.columnOrder);
+    const index = order.indexOf(id);
+    if ((delta === -1 && index <= 0) || (delta === 1 && index === order.length - 1)) return;
+    columnFocusRef.current = `${id}:${delta}`;
+
     setPrefs((prev) => ({
       ...prev,
       columnOrder: moveColumn(orderColumns(prev.columnOrder), id, delta),
       activeViewId: null,
     }));
+    const next = moveColumn(columnOrder, id, delta);
+    setStatusMessage(
+      `${labelOf(id)} column moved to position ${next.indexOf(id) + 1} of ${next.length}.`,
+    );
+  };
+
+  // Keeps keyboard focus on the reorder control the user just activated, even after the
+  // column row changes position inside the menu.
+  useEffect(() => {
+    const token = columnFocusRef.current;
+    if (!token) return;
+    columnFocusRef.current = null;
+    const frame = requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`[data-col-move="${token}"]`);
+      if (el && !el.hasAttribute("data-disabled") && !(el as HTMLButtonElement).disabled) el.focus();
+      else document.querySelector<HTMLElement>(`[data-col-move="${token.split(":")[0]}:${token.endsWith("-1") ? 1 : -1}"]`)?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [prefs.columnOrder]);
+
+
 
   const density = prefs.density;
-  const setDensity = (value: Density) => setPrefs((prev) => ({ ...prev, density: value }));
+  const setDensity = (value: Density) => {
+    setPrefs((prev) => ({ ...prev, density: value }));
+    setStatusMessage(`Row density set to ${value === "compact" ? "compact" : "comfortable"}.`);
+  };
   const cellPad = density === "compact" ? "py-1.5" : "py-3";
 
   const savedViews = prefs.savedViews;
   const activeViewId = prefs.activeViewId;
 
+  const snapshotOfCurrent = () => ({
+    sortKey: prefs.sortKey,
+    sortDir: prefs.sortDir,
+    statusFilter: prefs.statusFilter,
+    search: prefs.search,
+    hiddenColumns: prefs.hiddenColumns,
+    columnOrder: orderColumns(prefs.columnOrder),
+  });
+
+  const uniqueName = (name: string, views: SavedView[]) => {
+    let candidate = name;
+    let n = 2;
+    while (views.some((v) => v.name === candidate)) candidate = `${name} (${n++})`.slice(0, 60);
+    return candidate;
+  };
+
   const saveCurrentView = () => {
     const name = viewName.trim().slice(0, 60);
     if (!name) return;
+
+    if (renamingViewId) {
+      const target = savedViews.find((v) => v.id === renamingViewId);
+      setPrefs((prev) => ({
+        ...prev,
+        savedViews: prev.savedViews.map((v) => (v.id === renamingViewId ? { ...v, name } : v)),
+      }));
+      setSavingView(false);
+      setRenamingViewId(null);
+      setViewName("");
+      setStatusMessage(`View “${target?.name ?? name}” renamed to “${name}”.`);
+      toast.success(`Renamed view to “${name}”`);
+      return;
+    }
+
     const id = `view-${Date.now().toString(36)}`;
-    const view: SavedView = {
-      id,
-      name,
-      sortKey: prefs.sortKey,
-      sortDir: prefs.sortDir,
-      statusFilter: prefs.statusFilter,
-      search: prefs.search,
-      hiddenColumns: prefs.hiddenColumns,
-      columnOrder: orderColumns(prefs.columnOrder),
-    };
+    const view: SavedView = { id, name, ...snapshotOfCurrent() };
     setPrefs((prev) => ({
       ...prev,
       savedViews: [...prev.savedViews.filter((v) => v.name !== name), view].slice(-25),
@@ -293,6 +376,24 @@ function PositionsPage() {
     setViewName("");
     setStatusMessage(`View “${name}” saved.`);
     toast.success(`Saved view “${name}”`);
+  };
+
+  const startRenameView = (id: string) => {
+    const view = savedViews.find((v) => v.id === id);
+    if (!view) return;
+    setRenamingViewId(id);
+    setViewName(view.name);
+    setSavingView(true);
+  };
+
+  const duplicateView = (id: string) => {
+    const view = savedViews.find((v) => v.id === id);
+    if (!view) return;
+    const name = uniqueName(`${view.name} copy`.slice(0, 60), savedViews);
+    const copy: SavedView = { ...view, id: `view-${Date.now().toString(36)}`, name };
+    setPrefs((prev) => ({ ...prev, savedViews: [...prev.savedViews, copy].slice(-25) }));
+    setStatusMessage(`View “${view.name}” duplicated as “${name}”.`);
+    toast.success(`Duplicated as “${name}”`);
   };
 
   const applyView = (id: string) => {
@@ -308,18 +409,29 @@ function PositionsPage() {
       columnOrder: orderColumns(view.columnOrder),
       activeViewId: view.id,
     }));
-    setStatusMessage(`View “${view.name}” applied.`);
+    const visible = orderColumns(view.columnOrder).filter(
+      (c) => !view.hiddenColumns.includes(c),
+    ).length;
+    setStatusMessage(
+      `View “${view.name}” applied. Filters, sort order, and visible columns changed — ${visible} columns shown.`,
+    );
   };
 
   const deleteView = (id: string) => {
     const view = savedViews.find((v) => v.id === id);
+    const wasActive = activeViewId === id;
     setPrefs((prev) => ({
       ...prev,
       savedViews: prev.savedViews.filter((v) => v.id !== id),
       activeViewId: prev.activeViewId === id ? null : prev.activeViewId,
     }));
-    if (view) setStatusMessage(`View “${view.name}” deleted.`);
+    if (view)
+      setStatusMessage(
+        `View “${view.name}” deleted.${wasActive ? " Filters and visible columns are no longer bound to a saved view." : ""}`,
+      );
   };
+
+
 
 
   const applySort = (key: SortKey, dir: SortDir) => {
@@ -987,7 +1099,7 @@ function PositionsPage() {
                   {savedViews.find((v) => v.id === activeViewId)?.name ?? "Views"}
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuContent align="end" className="w-72">
                 <DropdownMenuLabel>Saved views</DropdownMenuLabel>
                 {savedViews.length === 0 ? (
                   <p className="text-support px-2 py-1.5 text-muted-foreground">
@@ -996,42 +1108,55 @@ function PositionsPage() {
                 ) : (
                   savedViews.map((view) => (
                     <div key={view.id} className="flex items-center gap-1 px-1">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="min-w-0 flex-1 justify-start"
+                      <DropdownMenuItem
+                        className="min-w-0 flex-1"
                         aria-label={`Apply saved view ${view.name}`}
-                        aria-pressed={activeViewId === view.id}
-                        onClick={() => applyView(view.id)}
+                        aria-current={activeViewId === view.id ? "true" : undefined}
+                        onSelect={() => applyView(view.id)}
                       >
                         <span className="truncate">{view.name}</span>
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="min-h-9 min-w-9 shrink-0"
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        className="min-h-9 min-w-9 shrink-0 justify-center"
+                        aria-label={`Rename saved view ${view.name}`}
+                        onSelect={() => startRenameView(view.id)}
+                      >
+                        <Pencil aria-hidden className="size-4" />
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        className="min-h-9 min-w-9 shrink-0 justify-center"
+                        aria-label={`Duplicate saved view ${view.name}`}
+                        onSelect={(event) => {
+                          event.preventDefault();
+                          duplicateView(view.id);
+                        }}
+                      >
+                        <Copy aria-hidden className="size-4" />
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        className="min-h-9 min-w-9 shrink-0 justify-center"
                         aria-label={`Delete saved view ${view.name}`}
-                        onClick={() => deleteView(view.id)}
+                        onSelect={(event) => {
+                          event.preventDefault();
+                          deleteView(view.id);
+                        }}
                       >
                         <Trash2 aria-hidden className="size-4" />
-                      </Button>
+                      </DropdownMenuItem>
                     </div>
                   ))
                 )}
                 <DropdownMenuSeparator />
-                <div className="px-1 pb-1">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full"
-                    onClick={() => {
-                      setViewName("");
-                      setSavingView(true);
-                    }}
-                  >
-                    Save current view…
-                  </Button>
-                </div>
+                <DropdownMenuItem
+                  aria-label="Save current view"
+                  onSelect={() => {
+                    setRenamingViewId(null);
+                    setViewName("");
+                    setSavingView(true);
+                  }}
+                >
+                  Save current view…
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             <DropdownMenu>
@@ -1045,12 +1170,14 @@ function PositionsPage() {
                 <DropdownMenuLabel>Row density</DropdownMenuLabel>
                 <DropdownMenuCheckboxItem
                   checked={density === "comfortable"}
+                  aria-label="Comfortable row density"
                   onCheckedChange={() => setDensity("comfortable")}
                 >
                   Comfortable
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuCheckboxItem
                   checked={density === "compact"}
+                  aria-label="Compact row density"
                   onCheckedChange={() => setDensity("compact")}
                 >
                   Compact
@@ -1068,52 +1195,74 @@ function PositionsPage() {
                   </span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuContent align="end" className="w-72">
                 <DropdownMenuLabel>Visible fields &amp; order</DropdownMenuLabel>
                 {columnOrder.map((id, index) => (
                   <div key={id} className="flex items-center gap-1 pr-1">
                     <DropdownMenuCheckboxItem
                       className="min-w-0 flex-1"
                       checked={shows(id)}
+                      aria-label={`${labelOf(id)} column, position ${index + 1} of ${columnOrder.length}. Alt plus arrow up or down reorders.`}
                       onSelect={(event) => event.preventDefault()}
                       onCheckedChange={(checked) => toggleColumn(id, checked === true)}
+                      onKeyDown={(event) => {
+                        if (!event.altKey) return;
+                        if (event.key === "ArrowUp") {
+                          event.preventDefault();
+                          nudgeColumn(id, -1);
+                        } else if (event.key === "ArrowDown") {
+                          event.preventDefault();
+                          nudgeColumn(id, 1);
+                        }
+                      }}
                     >
                       {labelOf(id)}
                     </DropdownMenuCheckboxItem>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="min-h-9 min-w-9 shrink-0"
+                    <DropdownMenuItem
+                      className="min-h-9 min-w-9 shrink-0 justify-center"
+                      data-col-move={`${id}:-1`}
                       disabled={index === 0}
                       aria-label={`Move ${labelOf(id)} column earlier`}
-                      onClick={(event) => {
+                      onSelect={(event) => {
                         event.preventDefault();
                         nudgeColumn(id, -1);
                       }}
                     >
                       <ChevronUp aria-hidden className="size-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="min-h-9 min-w-9 shrink-0"
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="min-h-9 min-w-9 shrink-0 justify-center"
+                      data-col-move={`${id}:1`}
                       disabled={index === columnOrder.length - 1}
                       aria-label={`Move ${labelOf(id)} column later`}
-                      onClick={(event) => {
+                      onSelect={(event) => {
                         event.preventDefault();
                         nudgeColumn(id, 1);
                       }}
                     >
                       <ChevronDown aria-hidden className="size-4" />
-                    </Button>
+                    </DropdownMenuItem>
                   </div>
                 ))}
                 <DropdownMenuSeparator />
-                <DropdownMenuCheckboxItem checked={false} onCheckedChange={() => resetColumns()}>
-                  Reset to defaults
-                </DropdownMenuCheckboxItem>
+                <DropdownMenuItem
+                  aria-label="Reset visible columns and column order to defaults"
+                  onSelect={() => resetColumns()}
+                >
+                  Reset columns
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label="Reset table to defaults: filters, sort order, visible columns, column order, and row density"
+              onClick={resetLayout}
+            >
+              <RotateCcw aria-hidden className="size-4" />
+              Reset
+            </Button>
+
             <PositionFormDialog />
 
           </div>
@@ -1309,13 +1458,20 @@ function PositionsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <Dialog open={savingView} onOpenChange={setSavingView}>
+      <Dialog
+        open={savingView}
+        onOpenChange={(open) => {
+          setSavingView(open);
+          if (!open) setRenamingViewId(null);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Save this view</DialogTitle>
+            <DialogTitle>{renamingViewId ? "Rename this view" : "Save this view"}</DialogTitle>
             <DialogDescription>
-              Stores the current status filter, search, sort order, and visible columns under a name
-              you can switch back to instantly.
+              {renamingViewId
+                ? "Give this saved view a new name. Its filters, sort order, and visible columns stay the same."
+                : "Stores the current status filter, search, sort order, and visible columns under a name you can switch back to instantly."}
             </DialogDescription>
           </DialogHeader>
           <div>
@@ -1341,11 +1497,12 @@ function PositionsPage() {
               Cancel
             </Button>
             <Button disabled={viewName.trim() === ""} onClick={saveCurrentView}>
-              Save view
+              {renamingViewId ? "Rename view" : "Save view"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
 
     </PageContainer>
   );
