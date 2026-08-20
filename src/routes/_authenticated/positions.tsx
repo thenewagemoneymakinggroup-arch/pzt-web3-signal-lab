@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, ArrowUpDown, Loader2, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { PageContainer } from "@/components/layout/AppShell";
 import {
@@ -21,6 +21,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Table,
   TableBody,
   TableCell,
@@ -34,6 +41,13 @@ import {
   setPositionStatus,
   type PositionRow,
 } from "@/lib/positions.functions";
+import { buildPositionsCsv, downloadCsv } from "@/lib/positions-csv";
+import {
+  usePositionsViewPrefs,
+  type SortDir,
+  type SortKey,
+  type StatusFilter,
+} from "@/lib/positions-view-prefs";
 
 export const Route = createFileRoute("/_authenticated/positions")({
   head: () => ({
@@ -60,6 +74,11 @@ const money = (value: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 })
     .format(value);
 
+const shortDate = (value: string) =>
+  new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(
+    new Date(value),
+  );
+
 function pnl(row: PositionRow) {
   if (row.current_price == null) return null;
   const delta = (row.current_price - row.entry_price) * row.size;
@@ -70,23 +89,21 @@ function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? `${fallback}: ${error.message}` : `${fallback}.`;
 }
 
-type StatusFilter = "all" | "open" | "closed";
-
-type SortKey = "status" | "market" | "size" | "created_at" | "pnl";
-type SortDir = "asc" | "desc";
-
 const SORT_COLUMNS: { key: SortKey; label: string; numeric?: boolean }[] = [
-  { key: "market", label: "Market" },
+  { key: "market", label: "Symbol" },
   { key: "size", label: "Size", numeric: true },
-  { key: "created_at", label: "Opened" },
   { key: "pnl", label: "P/L", numeric: true },
+  { key: "created_at", label: "Opened" },
   { key: "status", label: "Status" },
 ];
 
-const shortDate = (value: string) =>
-  new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(
-    new Date(value),
-  );
+const DIR_LABEL: Record<SortKey, { asc: string; desc: string }> = {
+  market: { asc: "A → Z", desc: "Z → A" },
+  status: { asc: "Closed first", desc: "Open first" },
+  size: { asc: "Smallest first", desc: "Largest first" },
+  created_at: { asc: "Oldest first", desc: "Newest first" },
+  pnl: { asc: "Lowest first", desc: "Highest first" },
+};
 
 function compareRows(a: PositionRow, b: PositionRow, key: SortKey) {
   switch (key) {
@@ -113,56 +130,31 @@ function PositionsPage() {
   const fetchPositions = useServerFn(listPositions);
   const queryClient = useQueryClient();
 
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const { prefs, setPrefs } = usePositionsViewPrefs();
+  const { sortKey, sortDir, statusFilter } = prefs;
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [sortKey, setSortKey] = useState<SortKey>("created_at");
-  const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const [sortAnnouncement, setSortAnnouncement] = useState("");
+  const detailsRef = useRef<HTMLDivElement>(null);
 
-  const toggleSort = (key: SortKey) => {
-    if (key === sortKey) {
-      setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
-    } else {
-      setSortKey(key);
-      setSortDir(key === "market" || key === "status" ? "asc" : "desc");
-    }
+  const setStatusFilter = (value: StatusFilter) =>
+    setPrefs((prev) => ({ ...prev, statusFilter: value }));
+
+  const applySort = (key: SortKey, dir: SortDir) => {
+    setPrefs((prev) => ({ ...prev, sortKey: key, sortDir: dir }));
+    const column = SORT_COLUMNS.find((c) => c.key === key)!;
+    setSortAnnouncement(
+      `Sorted by ${column.label}, ${dir === "asc" ? "ascending" : "descending"}.`,
+    );
   };
 
-  const sortHead = (key: SortKey) => {
-    const column = SORT_COLUMNS.find((c) => c.key === key)!;
-    const active = sortKey === key;
-    return (
-      <TableHead
-        key={key}
-        aria-sort={active ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
-        className={column.numeric ? "text-right" : undefined}
-      >
-        <button
-          type="button"
-          onClick={() => toggleSort(key)}
-          className={`inline-flex items-center gap-1 rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
-            active ? "text-gold" : ""
-          }`}
-        >
-          {column.label}
-          {active ? (
-            sortDir === "asc" ? (
-              <ArrowUp aria-hidden className="size-3.5" />
-            ) : (
-              <ArrowDown aria-hidden className="size-3.5" />
-            )
-          ) : (
-            <ArrowUpDown aria-hidden className="size-3.5 opacity-50" />
-          )}
-          <span className="sr-only">
-            {active
-              ? `, sorted ${sortDir === "asc" ? "ascending" : "descending"}`
-              : ", not sorted"}
-          </span>
-        </button>
-      </TableHead>
-    );
+  const defaultDirFor = (key: SortKey): SortDir =>
+    key === "market" || key === "status" ? "asc" : "desc";
+
+  const toggleSort = (key: SortKey) => {
+    if (key === sortKey) applySort(key, sortDir === "asc" ? "desc" : "asc");
+    else applySort(key, defaultDirFor(key));
   };
 
   const query = useQuery({
@@ -231,11 +223,65 @@ function PositionsPage() {
       );
     });
     const factor = sortDir === "asc" ? 1 : -1;
-    return filtered.sort((a, b) => compareRows(a, b, sortKey) * factor);
+    return [...filtered].sort((a, b) => compareRows(a, b, sortKey) * factor);
   }, [rows, statusFilter, term, sortKey, sortDir]);
 
   const selected = rows.find((row) => row.id === selectedId) ?? null;
   const mutating = statusMutation.isPending || deleteMutation.isPending;
+
+  useEffect(() => {
+    if (selected) detailsRef.current?.focus();
+  }, [selected?.id]);
+
+  const selectRow = (id: string) => setSelectedId((prev) => (prev === id ? null : id));
+
+  const exportCsv = () => {
+    if (visible.length === 0) {
+      toast.error("Nothing to export with the current filters.");
+      return;
+    }
+    downloadCsv(
+      `pzt-positions-${statusFilter}-${sortKey}-${sortDir}.csv`,
+      buildPositionsCsv(visible),
+    );
+    toast.success(`Exported ${visible.length} position${visible.length === 1 ? "" : "s"} to CSV`);
+  };
+
+  const sortHead = (key: SortKey) => {
+    const column = SORT_COLUMNS.find((c) => c.key === key)!;
+    const active = sortKey === key;
+    return (
+      <TableHead
+        key={key}
+        aria-sort={active ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
+        className={column.numeric ? "text-right" : undefined}
+      >
+        <button
+          type="button"
+          onClick={() => toggleSort(key)}
+          className={`inline-flex items-center gap-1 rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
+            active ? "text-gold" : ""
+          }`}
+        >
+          {column.label}
+          {active ? (
+            sortDir === "asc" ? (
+              <ArrowUp aria-hidden className="size-3.5" />
+            ) : (
+              <ArrowDown aria-hidden className="size-3.5" />
+            )
+          ) : (
+            <ArrowUpDown aria-hidden className="size-3.5 opacity-50" />
+          )}
+          <span className="sr-only">
+            {active
+              ? `, sorted ${sortDir === "asc" ? "ascending" : "descending"}. Activate to reverse.`
+              : ", not sorted. Activate to sort by this column."}
+          </span>
+        </button>
+      </TableHead>
+    );
+  };
 
   return (
     <PageContainer
@@ -246,41 +292,52 @@ function PositionsPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard label="Open positions" value={String(open.length)} hint="Your records" />
         <StatCard label="Net exposure" value={money(exposure)} hint="Long minus short" />
-        <StatCard
-          label="Unrealised P/L"
-          value={money(unrealised)}
-          hint="Needs a current price"
-        />
+        <StatCard label="Unrealised P/L" value={money(unrealised)} hint="Needs a current price" />
       </div>
 
+      <p aria-live="polite" className="sr-only">
+        {sortAnnouncement}
+      </p>
+
       {selected ? (
-        <PositionDetailsPanel position={selected} onClose={() => setSelectedId(null)} />
+        <div
+          id="position-details"
+          ref={detailsRef}
+          tabIndex={-1}
+          className="min-w-0 focus:outline-none"
+        >
+          <PositionDetailsPanel position={selected} onClose={() => setSelectedId(null)} />
+        </div>
       ) : null}
 
       <section aria-labelledby="positions-table" className="min-w-0">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-end sm:justify-between">
           <SectionHeader
             id="positions-table"
             title="Position ledger"
-            description="Filter by status, search your records, and select a row for a full breakdown."
+            description="Filter, sort, search your records, and select a row for a full breakdown."
           />
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {query.isFetching && !query.isLoading ? (
-              <Loader2 aria-hidden className="size-4 animate-spin text-gold" />
+              <Loader2 aria-hidden className="size-4 shrink-0 animate-spin text-gold" />
             ) : null}
+            <Button size="sm" variant="outline" onClick={exportCsv}>
+              <Download aria-hidden className="size-4" />
+              Export CSV
+            </Button>
             <PositionFormDialog />
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-end gap-3">
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-end">
           <Tabs value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
-            <TabsList aria-label="Filter positions by status">
+            <TabsList aria-label="Filter positions by status" className="w-full sm:w-auto">
               <TabsTrigger value="all">All ({rows.length})</TabsTrigger>
               <TabsTrigger value="open">Open ({open.length})</TabsTrigger>
               <TabsTrigger value="closed">Closed ({rows.length - open.length})</TabsTrigger>
             </TabsList>
           </Tabs>
-          <div className="min-w-0 flex-1 sm:max-w-xs">
+          <div className="min-w-0 sm:max-w-xs sm:flex-1">
             <Label htmlFor="position-search" className="sr-only">
               Search positions
             </Label>
@@ -298,6 +355,43 @@ function PositionsPage() {
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
+          </div>
+
+          {/* Sort controls for small screens, where the table becomes a card list */}
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 lg:hidden">
+            <div className="min-w-0">
+              <Label htmlFor="position-sort" className="text-support text-muted-foreground">
+                Sort by
+              </Label>
+              <Select
+                value={sortKey}
+                onValueChange={(value) => applySort(value as SortKey, defaultDirFor(value as SortKey))}
+              >
+                <SelectTrigger id="position-sort" className="mt-1 w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SORT_COLUMNS.map((column) => (
+                    <SelectItem key={column.key} value={column.key}>
+                      {column.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <Button
+              variant="outline"
+              className="shrink-0"
+              aria-label={`Sort direction: ${DIR_LABEL[sortKey][sortDir]}. Activate to reverse.`}
+              onClick={() => applySort(sortKey, sortDir === "asc" ? "desc" : "asc")}
+            >
+              {sortDir === "asc" ? (
+                <ArrowUp aria-hidden className="size-4" />
+              ) : (
+                <ArrowDown aria-hidden className="size-4" />
+              )}
+              <span className="truncate">{DIR_LABEL[sortKey][sortDir]}</span>
+            </Button>
           </div>
         </div>
 
@@ -319,82 +413,181 @@ function PositionsPage() {
                 </Button>
               }
             />
+          ) : visible.length === 0 ? (
+            rows.length === 0 ? (
+              <EmptyState
+                title="No positions yet"
+                description="Use “Add position” to record your first entry."
+              />
+            ) : (
+              <EmptyState
+                title="No matching positions"
+                description="Try a different search term or status filter."
+                action={
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setSearch("");
+                      setStatusFilter("all");
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                }
+              />
+            )
           ) : (
-            <div className="w-full overflow-x-auto">
-              <Table className="min-w-[54rem]">
-                <TableHeader>
-                  <TableRow>
-                    {sortHead("market")}
-                    <TableHead>Chain</TableHead>
-                    <TableHead>Side</TableHead>
-                    {sortHead("size")}
-                    <TableHead>Entry</TableHead>
-                    <TableHead>Current</TableHead>
-                    {sortHead("pnl")}
-                    {sortHead("created_at")}
-                    {sortHead("status")}
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {visible.length === 0 ? (
+            <>
+              {/* Mobile / tablet: fluid card list, no horizontal scrolling */}
+              <ul className="divide-y divide-border/60 lg:hidden">
+                {visible.map((row) => {
+                  const value = pnl(row);
+                  const rowBusy = mutating && pendingId === row.id;
+                  const isSelected = selectedId === row.id;
+                  return (
+                    <li key={row.id} className={`p-4 ${rowBusy ? "opacity-60" : ""}`}>
+                      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+                        <div className="min-w-0">
+                          <button
+                            type="button"
+                            className="max-w-full truncate rounded-sm text-card-title underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                            aria-expanded={isSelected}
+                            aria-controls={isSelected ? "position-details" : undefined}
+                            onClick={() => selectRow(row.id)}
+                          >
+                            {row.market}
+                            <span className="sr-only">
+                              {isSelected ? " — hide details" : " — show details"}
+                            </span>
+                          </button>
+                          <p className="text-support mt-1 truncate text-muted-foreground">
+                            {row.chain} · <span className="capitalize">{row.side}</span> ·{" "}
+                            {shortDate(row.created_at)}
+                          </p>
+                        </div>
+                        <Badge
+                          variant={row.status === "open" ? "default" : "secondary"}
+                          className="shrink-0"
+                        >
+                          {row.status}
+                        </Badge>
+                      </div>
+
+                      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 min-[420px]:grid-cols-4">
+                        <div className="min-w-0">
+                          <dt className="text-support text-muted-foreground">Size</dt>
+                          <dd className="tabular-nums">{row.size}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-support text-muted-foreground">Entry</dt>
+                          <dd className="truncate tabular-nums">{money(row.entry_price)}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-support text-muted-foreground">Current</dt>
+                          <dd className="truncate tabular-nums">
+                            {row.current_price == null ? "—" : money(row.current_price)}
+                          </dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-support text-muted-foreground">P/L</dt>
+                          <dd className="truncate tabular-nums">
+                            {value == null ? "—" : money(value)}
+                          </dd>
+                        </div>
+                      </dl>
+
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={rowBusy}
+                          onClick={() =>
+                            statusMutation.mutate({
+                              id: row.id,
+                              status: row.status === "open" ? "closed" : "open",
+                            })
+                          }
+                        >
+                          {rowBusy && statusMutation.isPending
+                            ? "Saving…"
+                            : row.status === "open"
+                              ? "Close"
+                              : "Reopen"}
+                          <span className="sr-only"> {row.market}</span>
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={rowBusy}
+                          onClick={() => deleteMutation.mutate({ id: row.id })}
+                        >
+                          {rowBusy && deleteMutation.isPending ? "Removing…" : "Delete"}
+                          <span className="sr-only"> {row.market}</span>
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              {/* Desktop: full sortable table */}
+              <div className="hidden w-full lg:block">
+                <Table>
+                  <caption className="sr-only">
+                    Your positions, sorted by{" "}
+                    {SORT_COLUMNS.find((c) => c.key === sortKey)!.label},{" "}
+                    {sortDir === "asc" ? "ascending" : "descending"}.
+                  </caption>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={10} className="p-0">
-                        {rows.length === 0 ? (
-                          <EmptyState
-                            title="No positions yet"
-                            description="Use “Add position” to record your first entry."
-                          />
-                        ) : (
-                          <EmptyState
-                            title="No matching positions"
-                            description="Try a different search term or status filter."
-                            action={
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                  setSearch("");
-                                  setStatusFilter("all");
-                                }}
-                              >
-                                Clear filters
-                              </Button>
-                            }
-                          />
-                        )}
-                      </TableCell>
+                      {sortHead("market")}
+                      <TableHead>Chain</TableHead>
+                      <TableHead>Side</TableHead>
+                      {sortHead("size")}
+                      <TableHead className="text-right">Entry</TableHead>
+                      <TableHead className="text-right">Current</TableHead>
+                      {sortHead("pnl")}
+                      {sortHead("created_at")}
+                      {sortHead("status")}
+                      <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
-                  ) : (
-                    visible.map((row) => {
+                  </TableHeader>
+                  <TableBody>
+                    {visible.map((row) => {
                       const value = pnl(row);
                       const rowBusy = mutating && pendingId === row.id;
+                      const isSelected = selectedId === row.id;
                       return (
                         <TableRow
                           key={row.id}
-                          data-state={selectedId === row.id ? "selected" : undefined}
+                          data-state={isSelected ? "selected" : undefined}
                           className={rowBusy ? "opacity-60" : undefined}
                         >
                           <TableCell className="font-medium">
                             <button
                               type="button"
                               className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-                              aria-pressed={selectedId === row.id}
-                              onClick={() =>
-                                setSelectedId((prev) => (prev === row.id ? null : row.id))
-                              }
+                              aria-expanded={isSelected}
+                              aria-controls={isSelected ? "position-details" : undefined}
+                              onClick={() => selectRow(row.id)}
                             >
                               {row.market}
+                              <span className="sr-only">
+                                {isSelected ? " — hide details" : " — show details"}
+                              </span>
                             </button>
                           </TableCell>
                           <TableCell>{row.chain}</TableCell>
                           <TableCell className="capitalize">{row.side}</TableCell>
-                          <TableCell className="text-right">{row.size}</TableCell>
-                          <TableCell>{money(row.entry_price)}</TableCell>
-                          <TableCell>
+                          <TableCell className="text-right tabular-nums">{row.size}</TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {money(row.entry_price)}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">
                             {row.current_price == null ? "—" : money(row.current_price)}
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-right tabular-nums">
                             {value == null ? "—" : money(value)}
                           </TableCell>
                           <TableCell className="whitespace-nowrap">
@@ -423,6 +616,7 @@ function PositionsPage() {
                                   : row.status === "open"
                                     ? "Close"
                                     : "Reopen"}
+                                <span className="sr-only"> {row.market}</span>
                               </Button>
                               <Button
                                 size="sm"
@@ -431,16 +625,17 @@ function PositionsPage() {
                                 onClick={() => deleteMutation.mutate({ id: row.id })}
                               >
                                 {rowBusy && deleteMutation.isPending ? "Removing…" : "Delete"}
+                                <span className="sr-only"> {row.market}</span>
                               </Button>
                             </div>
                           </TableCell>
                         </TableRow>
                       );
-                    })
-                  )}
-                </TableBody>
-              </Table>
-            </div>
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </Panel>
       </section>
