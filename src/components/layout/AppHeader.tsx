@@ -54,6 +54,7 @@ export function AppHeader() {
           <Button variant="ghost" size="icon" aria-label="Notifications" className="size-10">
             <Bell aria-hidden className="size-4" />
           </Button>
+          <AuthButton />
           <WalletButton />
         </div>
       </div>
