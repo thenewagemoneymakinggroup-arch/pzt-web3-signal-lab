@@ -323,6 +323,13 @@ function PositionsPage() {
     schemaVersion: number;
   } | null>(null);
   const [viewsDropActive, setViewsDropActive] = useState(false);
+  /** Inline rename state for a saved view row inside the Views menu. */
+  const [inlineRenameId, setInlineRenameId] = useState<string | null>(null);
+  const [inlineRenameValue, setInlineRenameValue] = useState("");
+  const inlineRenameRef = useRef<HTMLInputElement>(null);
+  /** Ids of saved views ticked for bulk actions. */
+  const [selectedViewIds, setSelectedViewIds] = useState<string[]>([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
 
   const setStatusFilter = (value: StatusFilter) =>
