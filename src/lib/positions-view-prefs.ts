@@ -66,7 +66,9 @@ export const DEFAULT_PREFS: PositionsViewPrefs = {
   density: "comfortable",
   savedViews: [],
   activeViewId: null,
+  viewSort: "manual",
   lastAppliedViewName: null,
+
 };
 
 function sortKeyOf(value: unknown, fallback: SortKey): SortKey {
