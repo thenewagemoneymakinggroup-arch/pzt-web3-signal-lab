@@ -1867,20 +1867,24 @@ function PositionsPage() {
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  aria-label="Export saved views to a JSON file"
+                  aria-label="Export saved views to a JSON file. Shortcut: Alt plus E."
+                  title="Export views (Alt + E)"
                   onSelect={() => exportViews()}
                 >
                   <Upload aria-hidden className="size-4" />
                   Export views…
+                  <span className="text-support ml-auto text-muted-foreground">Alt + E</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  aria-label="Import saved views from a JSON file"
+                  aria-label="Import saved views from a JSON file. Shortcut: Alt plus I."
+                  title="Import views (Alt + I)"
                   onSelect={() => {
                     requestAnimationFrame(() => importInputRef.current?.click());
                   }}
                 >
                   <FileDown aria-hidden className="size-4" />
                   Import views…
+                  <span className="text-support ml-auto text-muted-foreground">Alt + I</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
 
