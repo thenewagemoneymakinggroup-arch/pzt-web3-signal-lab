@@ -75,6 +75,10 @@ export const DEFAULT_PREFS: PositionsViewPrefs = {
   activeViewId: null,
   viewSort: "manual",
   lastAppliedViewName: null,
+  viewSearch: "",
+  viewHighlightId: null,
+  viewScrollTop: 0,
+
 
 };
 
