@@ -110,9 +110,14 @@ import {
   downloadJson,
   planImport,
   parseViewsFileStrict,
+  summarizeImportConflicts,
+  viewsExportFilename,
+  VIEWS_FILE_VERSION,
   type ImportProblem,
+  type ImportRekey,
 } from "@/lib/positions-views-io";
 import {
+  focusTrapNext,
   nextHighlight,
   shouldAnnounce,
   validateViewName,
