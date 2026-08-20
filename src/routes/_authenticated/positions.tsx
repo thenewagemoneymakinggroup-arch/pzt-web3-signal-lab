@@ -1658,15 +1658,9 @@ function PositionsPage() {
                     className="mt-1 min-h-11 w-full justify-start sm:min-h-9"
                     aria-expanded={viewHelpOpen}
                     aria-controls="views-shortcuts-help"
-                    aria-label={`${viewHelpOpen ? "Hide" : "Show"} keyboard shortcuts for the Views menu`}
-                    onClick={() => {
-                      setViewHelpOpen((open) => !open);
-                      setStatusMessage(
-                        viewHelpOpen
-                          ? "Keyboard shortcuts help hidden."
-                          : "Keyboard shortcuts help shown.",
-                      );
-                    }}
+                    title="Keyboard shortcuts (Alt + H)"
+                    aria-label={`${viewHelpOpen ? "Hide" : "Show"} keyboard shortcuts for the Views menu. Shortcut: Alt plus H.`}
+                    onClick={toggleViewHelp}
                   >
                     <HelpCircle aria-hidden className="size-4" />
                     Keyboard shortcuts
