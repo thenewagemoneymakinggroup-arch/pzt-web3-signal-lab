@@ -484,7 +484,11 @@ function PositionsPage() {
     if (!view) return;
     setRenamingViewId(id);
     setViewName(view.name);
+    setViewNameError("");
     setSavingView(true);
+    setStatusMessage(
+      `Rename dialog open for saved view “${view.name}”. Type a new name, then confirm with Rename view or cancel to keep the current name.`,
+    );
   };
 
   /**
@@ -495,6 +499,7 @@ function PositionsPage() {
     toastTitle: string,
     undoneMessage: string,
     snapshot: Partial<PositionsViewPrefs>,
+    afterRestore?: () => void,
   ) => {
     const restore = () => {
       setPrefs((prev) => ({ ...prev, ...snapshot }));
