@@ -535,6 +535,217 @@ function PositionsPage() {
 
   exportCsvRef.current = exportCsv;
 
+
+  // Virtualize only long lists so short lists keep native scrolling/anchoring.
+  const virtualized = visible.length > 40;
+  const rowVirtualizer = useVirtualizer({
+    count: visible.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => (isDesktop ? 53 : 212),
+    overscan: 12,
+    enabled: virtualized,
+  });
+  const virtualItems = rowVirtualizer.getVirtualItems();
+  const padTop = virtualized && virtualItems.length > 0 ? virtualItems[0]!.start : 0;
+  const padBottom =
+    virtualized && virtualItems.length > 0
+      ? rowVirtualizer.getTotalSize() - virtualItems[virtualItems.length - 1]!.end
+      : 0;
+  const renderRows = virtualized
+    ? virtualItems.map((item) => visible[item.index]!).filter(Boolean)
+    : visible;
+
+  // Bring a restored/selected row into view inside the virtualized window.
+  useEffect(() => {
+    if (!virtualized || !selectedId) return;
+    const index = visible.findIndex((row) => row.id === selectedId);
+    if (index >= 0) rowVirtualizer.scrollToIndex(index, { align: "center" });
+  }, [virtualized, selectedId, visible.length]);
+
+  const shownColumns = POSITION_COLUMNS.filter((column) => shows(column.id));
+  const columnCount = shownColumns.length + 2;
+
+  const rowActions = (row: PositionRow, rowBusy: boolean) => (
+    <>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={rowBusy}
+        onClick={() =>
+          setConfirm({
+            kind: row.status === "open" ? "close" : "reopen",
+            id: row.id,
+            market: row.market,
+          })
+        }
+      >
+        {rowBusy && statusMutation.isPending
+          ? "Saving…"
+          : row.status === "open"
+            ? "Close"
+            : "Reopen"}
+        <span className="sr-only"> {row.market}</span>
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={rowBusy}
+        onClick={() => setConfirm({ kind: "delete", id: row.id, market: row.market })}
+      >
+        {rowBusy && deleteMutation.isPending ? "Removing…" : "Delete"}
+        <span className="sr-only"> {row.market}</span>
+      </Button>
+    </>
+  );
+
+  const rowTrigger = (row: PositionRow, isSelected: boolean, className: string) => (
+    <button
+      type="button"
+      data-row-trigger={row.id}
+      aria-expanded={isSelected}
+      aria-current={isSelected ? "true" : undefined}
+      aria-controls={isSelected ? "position-details" : undefined}
+      className={className}
+      onClick={() => selectRow(row.id)}
+    >
+      {row.market}
+      <span className="sr-only">
+        {isSelected ? " — selected, hide details" : " — show details"}
+      </span>
+    </button>
+  );
+
+  const renderCard = (row: PositionRow) => {
+    const value = pnl(row);
+    const rowBusy = mutating && pendingId === row.id;
+    const isSelected = selectedId === row.id;
+    return (
+      <li
+        key={row.id}
+        aria-current={isSelected ? "true" : undefined}
+        className={`p-4 ${rowBusy ? "opacity-60" : ""} ${
+          isSelected ? "bg-gold/10 shadow-[inset_3px_0_0_0_hsl(var(--gold,45_65%_52%))]" : ""
+        }`}
+      >
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+          <div className="min-w-0">
+            {rowTrigger(
+              row,
+              isSelected,
+              `max-w-full truncate rounded-sm text-card-title underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
+                isSelected ? "text-gold" : ""
+              }`,
+            )}
+            <p className="text-support mt-1 truncate text-muted-foreground">
+              {shows("chain") ? row.chain : null}
+              {shows("chain") && shows("side") ? " · " : null}
+              {shows("side") ? <span className="capitalize">{row.side}</span> : null}
+              {shows("created_at") ? ` · ${shortDate(row.created_at)}` : null}
+            </p>
+          </div>
+          {shows("status") ? (
+            <Badge variant={row.status === "open" ? "default" : "secondary"} className="shrink-0">
+              {row.status}
+            </Badge>
+          ) : null}
+        </div>
+
+        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 min-[420px]:grid-cols-4">
+          {shows("size") ? (
+            <div className="min-w-0">
+              <dt className="text-support text-muted-foreground">Size</dt>
+              <dd className="tabular-nums">{row.size}</dd>
+            </div>
+          ) : null}
+          {shows("entry_price") ? (
+            <div className="min-w-0">
+              <dt className="text-support text-muted-foreground">Entry</dt>
+              <dd className="truncate tabular-nums">{money(row.entry_price)}</dd>
+            </div>
+          ) : null}
+          {shows("current_price") ? (
+            <div className="min-w-0">
+              <dt className="text-support text-muted-foreground">Current</dt>
+              <dd className="truncate tabular-nums">
+                {row.current_price == null ? "—" : money(row.current_price)}
+              </dd>
+            </div>
+          ) : null}
+          {shows("pnl") ? (
+            <div className="min-w-0">
+              <dt className="text-support text-muted-foreground">P/L</dt>
+              <dd className="truncate tabular-nums">{value == null ? "—" : money(value)}</dd>
+            </div>
+          ) : null}
+        </dl>
+
+        {shows("notes") && row.notes ? (
+          <p className="text-support mt-2 line-clamp-2 text-muted-foreground">{row.notes}</p>
+        ) : null}
+
+        <div className="mt-3 flex flex-wrap gap-2">{rowActions(row, rowBusy)}</div>
+      </li>
+    );
+  };
+
+  const renderTableRow = (row: PositionRow) => {
+    const value = pnl(row);
+    const rowBusy = mutating && pendingId === row.id;
+    const isSelected = selectedId === row.id;
+    return (
+      <TableRow
+        key={row.id}
+        data-state={isSelected ? "selected" : undefined}
+        aria-current={isSelected ? "true" : undefined}
+        className={`${rowBusy ? "opacity-60" : ""} ${isSelected ? "bg-gold/10" : ""}`}
+      >
+        <TableCell className="font-medium">
+          {rowTrigger(
+            row,
+            isSelected,
+            `rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
+              isSelected ? "text-gold" : ""
+            }`,
+          )}
+        </TableCell>
+        {shows("chain") ? <TableCell>{row.chain}</TableCell> : null}
+        {shows("side") ? <TableCell className="capitalize">{row.side}</TableCell> : null}
+        {shows("size") ? (
+          <TableCell className="text-right tabular-nums">{row.size}</TableCell>
+        ) : null}
+        {shows("entry_price") ? (
+          <TableCell className="text-right tabular-nums">{money(row.entry_price)}</TableCell>
+        ) : null}
+        {shows("current_price") ? (
+          <TableCell className="text-right tabular-nums">
+            {row.current_price == null ? "—" : money(row.current_price)}
+          </TableCell>
+        ) : null}
+        {shows("pnl") ? (
+          <TableCell className="text-right tabular-nums">
+            {value == null ? "—" : money(value)}
+          </TableCell>
+        ) : null}
+        {shows("created_at") ? (
+          <TableCell className="whitespace-nowrap">{shortDate(row.created_at)}</TableCell>
+        ) : null}
+        {shows("status") ? (
+          <TableCell>
+            <Badge variant={row.status === "open" ? "default" : "secondary"}>{row.status}</Badge>
+          </TableCell>
+        ) : null}
+        {shows("notes") ? (
+          <TableCell className="max-w-[16rem] truncate text-muted-foreground">
+            {row.notes ?? "—"}
+          </TableCell>
+        ) : null}
+        <TableCell className="text-right">
+          <div className="flex justify-end gap-2">{rowActions(row, rowBusy)}</div>
+        </TableCell>
+      </TableRow>
+    );
+  };
+
   const sortHead = (key: SortKey) => {
     const column = SORT_COLUMNS.find((c) => c.key === key)!;
     const active = sortKey === key;
@@ -802,212 +1013,57 @@ function PositionsPage() {
               />
             )
           ) : (
-            <>
-              {/* Mobile / tablet: fluid card list, no horizontal scrolling */}
-              <ul className="divide-y divide-border/60 lg:hidden">
-                {visible.map((row) => {
-                  const value = pnl(row);
-                  const rowBusy = mutating && pendingId === row.id;
-                  const isSelected = selectedId === row.id;
-                  return (
-                    <li key={row.id} className={`p-4 ${rowBusy ? "opacity-60" : ""}`}>
-                      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
-                        <div className="min-w-0">
-                          <button
-                            type="button"
-                            className="max-w-full truncate rounded-sm text-card-title underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-                            data-row-trigger={row.id}
-                            aria-expanded={isSelected}
-                            aria-controls={isSelected ? "position-details" : undefined}
-                            onClick={() => selectRow(row.id)}
-                          >
-                            {row.market}
-                            <span className="sr-only">
-                              {isSelected ? " — hide details" : " — show details"}
-                            </span>
-                          </button>
-                          <p className="text-support mt-1 truncate text-muted-foreground">
-                            {row.chain} · <span className="capitalize">{row.side}</span> ·{" "}
-                            {shortDate(row.created_at)}
-                          </p>
-                        </div>
-                        <Badge
-                          variant={row.status === "open" ? "default" : "secondary"}
-                          className="shrink-0"
-                        >
-                          {row.status}
-                        </Badge>
-                      </div>
-
-                      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 min-[420px]:grid-cols-4">
-                        <div className="min-w-0">
-                          <dt className="text-support text-muted-foreground">Size</dt>
-                          <dd className="tabular-nums">{row.size}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-support text-muted-foreground">Entry</dt>
-                          <dd className="truncate tabular-nums">{money(row.entry_price)}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-support text-muted-foreground">Current</dt>
-                          <dd className="truncate tabular-nums">
-                            {row.current_price == null ? "—" : money(row.current_price)}
-                          </dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="text-support text-muted-foreground">P/L</dt>
-                          <dd className="truncate tabular-nums">
-                            {value == null ? "—" : money(value)}
-                          </dd>
-                        </div>
-                      </dl>
-
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={rowBusy}
-                          onClick={() =>
-                            setConfirm({
-                              kind: row.status === "open" ? "close" : "reopen",
-                              id: row.id,
-                              market: row.market,
-                            })
-                          }
-                        >
-                          {rowBusy && statusMutation.isPending
-                            ? "Saving…"
-                            : row.status === "open"
-                              ? "Close"
-                              : "Reopen"}
-                          <span className="sr-only"> {row.market}</span>
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={rowBusy}
-                          onClick={() =>
-                            setConfirm({ kind: "delete", id: row.id, market: row.market })
-                          }
-                        >
-                          {rowBusy && deleteMutation.isPending ? "Removing…" : "Delete"}
-                          <span className="sr-only"> {row.market}</span>
-                        </Button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-
-              {/* Desktop: full sortable table */}
-              <div className="hidden w-full lg:block">
+            <div
+              ref={scrollRef}
+              className={virtualized ? "max-h-[70vh] overflow-y-auto" : undefined}
+            >
+              {isDesktop ? (
                 <Table>
                   <caption className="sr-only">
-                    Your positions, sorted by{" "}
-                    {SORT_COLUMNS.find((c) => c.key === sortKey)!.label},{" "}
+                    Your positions, sorted by {SORT_COLUMNS.find((c) => c.key === sortKey)!.label},{" "}
                     {sortDir === "asc" ? "ascending" : "descending"}.
                   </caption>
                   <TableHeader>
                     <TableRow>
                       {sortHead("market")}
-                      <TableHead>Chain</TableHead>
-                      <TableHead>Side</TableHead>
-                      {sortHead("size")}
-                      <TableHead className="text-right">Entry</TableHead>
-                      <TableHead className="text-right">Current</TableHead>
-                      {sortHead("pnl")}
-                      {sortHead("created_at")}
-                      {sortHead("status")}
+                      {shows("chain") ? <TableHead>Chain</TableHead> : null}
+                      {shows("side") ? <TableHead>Side</TableHead> : null}
+                      {shows("size") ? sortHead("size") : null}
+                      {shows("entry_price") ? (
+                        <TableHead className="text-right">Entry</TableHead>
+                      ) : null}
+                      {shows("current_price") ? (
+                        <TableHead className="text-right">Current</TableHead>
+                      ) : null}
+                      {shows("pnl") ? sortHead("pnl") : null}
+                      {shows("created_at") ? sortHead("created_at") : null}
+                      {shows("status") ? sortHead("status") : null}
+                      {shows("notes") ? <TableHead>Notes</TableHead> : null}
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {visible.map((row) => {
-                      const value = pnl(row);
-                      const rowBusy = mutating && pendingId === row.id;
-                      const isSelected = selectedId === row.id;
-                      return (
-                        <TableRow
-                          key={row.id}
-                          data-state={isSelected ? "selected" : undefined}
-                          className={rowBusy ? "opacity-60" : undefined}
-                        >
-                          <TableCell className="font-medium">
-                            <button
-                              type="button"
-                              className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-                              data-row-trigger={row.id}
-                            aria-expanded={isSelected}
-                              aria-controls={isSelected ? "position-details" : undefined}
-                              onClick={() => selectRow(row.id)}
-                            >
-                              {row.market}
-                              <span className="sr-only">
-                                {isSelected ? " — hide details" : " — show details"}
-                              </span>
-                            </button>
-                          </TableCell>
-                          <TableCell>{row.chain}</TableCell>
-                          <TableCell className="capitalize">{row.side}</TableCell>
-                          <TableCell className="text-right tabular-nums">{row.size}</TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            {money(row.entry_price)}
-                          </TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            {row.current_price == null ? "—" : money(row.current_price)}
-                          </TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            {value == null ? "—" : money(value)}
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap">
-                            {shortDate(row.created_at)}
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant={row.status === "open" ? "default" : "secondary"}>
-                              {row.status}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex justify-end gap-2">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                disabled={rowBusy}
-                                onClick={() =>
-                                  setConfirm({
-                                    kind: row.status === "open" ? "close" : "reopen",
-                                    id: row.id,
-                                    market: row.market,
-                                  })
-                                }
-                              >
-                                {rowBusy && statusMutation.isPending
-                                  ? "Saving…"
-                                  : row.status === "open"
-                                    ? "Close"
-                                    : "Reopen"}
-                                <span className="sr-only"> {row.market}</span>
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                disabled={rowBusy}
-                                onClick={() =>
-                            setConfirm({ kind: "delete", id: row.id, market: row.market })
-                          }
-                              >
-                                {rowBusy && deleteMutation.isPending ? "Removing…" : "Delete"}
-                                <span className="sr-only"> {row.market}</span>
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
+                    {padTop > 0 ? (
+                      <TableRow aria-hidden>
+                        <TableCell colSpan={columnCount} style={{ height: padTop, padding: 0 }} />
+                      </TableRow>
+                    ) : null}
+                    {renderRows.map(renderTableRow)}
+                    {padBottom > 0 ? (
+                      <TableRow aria-hidden>
+                        <TableCell colSpan={columnCount} style={{ height: padBottom, padding: 0 }} />
+                      </TableRow>
+                    ) : null}
                   </TableBody>
                 </Table>
-              </div>
-            </>
+              ) : (
+                <ul className="divide-y divide-border/60">
+                  {padTop > 0 ? <li aria-hidden style={{ height: padTop }} /> : null}
+                  {renderRows.map(renderCard)}
+                  {padBottom > 0 ? <li aria-hidden style={{ height: padBottom }} /> : null}
+                </ul>
+              )}
+            </div>
           )}
         </Panel>
       </section>
