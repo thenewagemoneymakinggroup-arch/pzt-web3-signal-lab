@@ -260,11 +260,11 @@ function PositionsPage() {
    */
   const setStatusMessage = useCallback((text: string) => {
     const now = Date.now();
-    const last = lastStatusRef.current;
-    if (text === last.text && now - last.at < 1200) return;
+    if (!shouldAnnounce(text, lastStatusRef.current, now)) return;
     lastStatusRef.current = { text, at: now };
     setStatusMessageRaw(text);
   }, []);
+  const renameReturnIdRef = useRef<string | null>(null);
   const [isDesktop, setIsDesktop] = useState(false);
   const detailsRef = useRef<HTMLDivElement>(null);
   const userSelectedRef = useRef(false);
