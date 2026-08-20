@@ -429,9 +429,40 @@ function PositionsPage() {
   const savedViews = prefs.savedViews;
   const activeViewId = prefs.activeViewId;
   const lastAppliedViewName = prefs.lastAppliedViewName;
-  const visibleViews = savedViews.filter((view) =>
-    view.name.toLowerCase().includes(viewSearch.trim().toLowerCase()),
+  const viewSort = prefs.viewSort;
+  const visibleViews = sortSavedViews(
+    savedViews.filter((view) =>
+      view.name.toLowerCase().includes(viewSearch.trim().toLowerCase()),
+    ),
+    viewSort,
   );
+  const highlightedView = viewHighlightActive ? visibleViews[viewHighlight] : undefined;
+
+  /** Changes the saved-views ordering and announces the choice. */
+  const changeViewSort = (value: ViewSort) => {
+    setPrefs((prev) => ({ ...prev, viewSort: value }));
+    setViewHighlight(0);
+    setViewHighlightActive(false);
+    setStatusMessage(
+      `Saved views sorted by ${VIEW_SORT_LABELS[value]}. Pinned views stay at the top of the list.`,
+    );
+  };
+
+  /** Pins or unpins a saved view; pinned views are listed first and the state persists. */
+  const toggleViewPin = (id: string) => {
+    const view = savedViews.find((v) => v.id === id);
+    if (!view) return;
+    setPrefs((prev) => ({
+      ...prev,
+      savedViews: prev.savedViews.map((v) => (v.id === id ? { ...v, pinned: !v.pinned } : v)),
+    }));
+    setStatusMessage(
+      view.pinned
+        ? `Saved view “${view.name}” unpinned. It returns to the ${VIEW_SORT_LABELS[viewSort]} ordering.`
+        : `Saved view “${view.name}” pinned. It now appears at the top of the Views menu.`,
+    );
+  };
+
 
   const snapshotOfCurrent = () => ({
     sortKey: prefs.sortKey,
