@@ -624,7 +624,7 @@ function PositionsPage() {
         key={row.id}
         aria-current={isSelected ? "true" : undefined}
         className={`p-4 ${rowBusy ? "opacity-60" : ""} ${
-          isSelected ? "bg-gold/10 shadow-[inset_3px_0_0_0_hsl(var(--gold,45_65%_52%))]" : ""
+          isSelected ? "border-l-2 border-gold bg-gold/10" : "border-l-2 border-transparent"
         }`}
       >
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
