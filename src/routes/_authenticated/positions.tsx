@@ -384,6 +384,7 @@ function PositionsPage() {
 
   const savedViews = prefs.savedViews;
   const activeViewId = prefs.activeViewId;
+  const lastAppliedViewName = prefs.lastAppliedViewName;
   const visibleViews = savedViews.filter((view) =>
     view.name.toLowerCase().includes(viewSearch.trim().toLowerCase()),
   );
@@ -1360,27 +1361,50 @@ function PositionsPage() {
                   aria-label="Saved views. Shortcut: Control or Command plus Shift plus V. Alt plus a number applies that saved view."
                 >
                   <Bookmark aria-hidden className="size-4" />
-                  {savedViews.find((v) => v.id === activeViewId)?.name ?? "Views"}
+                  {savedViews.find((v) => v.id === activeViewId)?.name ??
+                    lastAppliedViewName ??
+                    "Views"}
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-72">
+              <DropdownMenuContent
+                align="end"
+                className="w-72"
+                onEscapeKeyDown={(event) => {
+                  event.preventDefault();
+                  cancelPendingView();
+                }}
+                onKeyDown={(event) => {
+                  // "/" jumps to the search box from anywhere in the menu.
+                  if (event.key === "/" && event.target !== viewSearchRef.current) {
+                    event.preventDefault();
+                    viewSearchRef.current?.focus();
+                  }
+                }}
+              >
                 <DropdownMenuLabel>Saved views</DropdownMenuLabel>
                 <div className="px-2 pb-2">
                   <Label htmlFor="view-filter" className="sr-only">
                     Search saved views by name
                   </Label>
                   <Input
+                    ref={viewSearchRef}
                     id="view-filter"
                     type="search"
                     autoFocus
                     className="h-9"
                     placeholder="Find a view…"
-                    aria-label="Search saved views by name"
+                    aria-label="Search saved views by name. Press slash to return here, Escape to close the menu."
+                    aria-describedby="view-filter-count"
                     value={viewSearch}
                     onChange={(event) => setViewSearch(event.target.value)}
                     onKeyDown={(event) => {
                       // Let the field own typing; Radix menu typeahead would swallow it.
                       if (event.key !== "Escape" && event.key !== "Tab") event.stopPropagation();
+                      if (event.key === "Escape") {
+                        event.preventDefault();
+                        cancelPendingView();
+                        return;
+                      }
                       if (event.key === "Enter") {
                         event.preventDefault();
                         const first = visibleViews[0];
@@ -1391,6 +1415,21 @@ function PositionsPage() {
                       }
                     }}
                   />
+                  <p
+                    id="view-filter-count"
+                    role="status"
+                    aria-live="polite"
+                    className="text-support mt-1 text-muted-foreground"
+                  >
+                    {savedViews.length === 0
+                      ? "No saved views yet."
+                      : `${visibleViews.length} of ${savedViews.length} saved view${savedViews.length === 1 ? "" : "s"} match${visibleViews.length === 1 ? "es" : ""}.`}
+                  </p>
+                  {lastAppliedViewName ? (
+                    <p className="text-support mt-1 text-muted-foreground">
+                      Last applied: {lastAppliedViewName}
+                    </p>
+                  ) : null}
                 </div>
                 {savedViews.length === 0 ? (
                   <p className="text-support px-2 py-1.5 text-muted-foreground">
@@ -1404,8 +1443,12 @@ function PositionsPage() {
                   visibleViews.map((view, viewIndex) => (
                     <div key={view.id} className="flex items-center gap-1 px-1">
                       <DropdownMenuItem
-                        className="min-w-0 flex-1"
-                        aria-label={`Apply saved view ${view.name}${viewIndex < 9 ? `. Shortcut Alt plus ${viewIndex + 1}` : ""}${cycleIndex === viewIndex ? ". Currently focused by keyboard cycle" : ""}`}
+                        className={cn(
+                          "min-w-0 flex-1",
+                          view.name === lastAppliedViewName &&
+                            "text-primary ring-1 ring-inset ring-primary/50",
+                        )}
+                        aria-label={`Apply saved view ${view.name}${viewIndex < 9 ? `. Shortcut Alt plus ${viewIndex + 1}` : ""}${view.name === lastAppliedViewName ? ". Last applied view" : ""}${cycleIndex === viewIndex ? ". Currently focused by keyboard cycle" : ""}`}
                         aria-current={activeViewId === view.id ? "true" : undefined}
                         onSelect={() => applyView(view.id)}
 
