@@ -173,7 +173,15 @@
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
     }
+
+    /* Radix popper/menu enter-exit animations and focus/selection pulses */
+    [data-state],
+    [data-radix-popper-content-wrapper] * {
+      animation: none !important;
+      transition: none !important;
+    }
   }
+
 }
 
 /* Fluid typography scale */
