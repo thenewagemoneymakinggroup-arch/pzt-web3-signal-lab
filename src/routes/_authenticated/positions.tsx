@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { PageContainer } from "@/components/layout/AppShell";
 import {
@@ -72,6 +72,43 @@ function errorMessage(error: unknown, fallback: string) {
 
 type StatusFilter = "all" | "open" | "closed";
 
+type SortKey = "status" | "market" | "size" | "created_at" | "pnl";
+type SortDir = "asc" | "desc";
+
+const SORT_COLUMNS: { key: SortKey; label: string; numeric?: boolean }[] = [
+  { key: "market", label: "Market" },
+  { key: "size", label: "Size", numeric: true },
+  { key: "created_at", label: "Opened" },
+  { key: "pnl", label: "P/L", numeric: true },
+  { key: "status", label: "Status" },
+];
+
+const shortDate = (value: string) =>
+  new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(
+    new Date(value),
+  );
+
+function compareRows(a: PositionRow, b: PositionRow, key: SortKey) {
+  switch (key) {
+    case "market":
+      return a.market.localeCompare(b.market);
+    case "status":
+      return a.status.localeCompare(b.status);
+    case "size":
+      return a.size - b.size;
+    case "created_at":
+      return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+    case "pnl": {
+      const av = pnl(a);
+      const bv = pnl(b);
+      if (av == null && bv == null) return 0;
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      return av - bv;
+    }
+  }
+}
+
 function PositionsPage() {
   const fetchPositions = useServerFn(listPositions);
   const queryClient = useQueryClient();
@@ -80,6 +117,53 @@ function PositionsPage() {
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [sortKey, setSortKey] = useState<SortKey>("created_at");
+  const [sortDir, setSortDir] = useState<SortDir>("desc");
+
+  const toggleSort = (key: SortKey) => {
+    if (key === sortKey) {
+      setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(key);
+      setSortDir(key === "market" || key === "status" ? "asc" : "desc");
+    }
+  };
+
+  const sortHead = (key: SortKey) => {
+    const column = SORT_COLUMNS.find((c) => c.key === key)!;
+    const active = sortKey === key;
+    return (
+      <TableHead
+        key={key}
+        aria-sort={active ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
+        className={column.numeric ? "text-right" : undefined}
+      >
+        <button
+          type="button"
+          onClick={() => toggleSort(key)}
+          className={`inline-flex items-center gap-1 rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
+            active ? "text-gold" : ""
+          }`}
+        >
+          {column.label}
+          {active ? (
+            sortDir === "asc" ? (
+              <ArrowUp aria-hidden className="size-3.5" />
+            ) : (
+              <ArrowDown aria-hidden className="size-3.5" />
+            )
+          ) : (
+            <ArrowUpDown aria-hidden className="size-3.5 opacity-50" />
+          )}
+          <span className="sr-only">
+            {active
+              ? `, sorted ${sortDir === "asc" ? "ascending" : "descending"}`
+              : ", not sorted"}
+          </span>
+        </button>
+      </TableHead>
+    );
+  };
 
   const query = useQuery({
     queryKey: ["positions"],
@@ -135,20 +219,20 @@ function PositionsPage() {
   const unrealised = open.reduce((total, row) => total + (pnl(row) ?? 0), 0);
 
   const term = search.trim().toLowerCase();
-  const visible = useMemo(
-    () =>
-      rows.filter((row) => {
-        if (statusFilter !== "all" && row.status !== statusFilter) return false;
-        if (term === "") return true;
-        return (
-          row.market.toLowerCase().includes(term) ||
-          row.chain.toLowerCase().includes(term) ||
-          row.side.toLowerCase().includes(term) ||
-          (row.notes ?? "").toLowerCase().includes(term)
-        );
-      }),
-    [rows, statusFilter, term],
-  );
+  const visible = useMemo(() => {
+    const filtered = rows.filter((row) => {
+      if (statusFilter !== "all" && row.status !== statusFilter) return false;
+      if (term === "") return true;
+      return (
+        row.market.toLowerCase().includes(term) ||
+        row.chain.toLowerCase().includes(term) ||
+        row.side.toLowerCase().includes(term) ||
+        (row.notes ?? "").toLowerCase().includes(term)
+      );
+    });
+    const factor = sortDir === "asc" ? 1 : -1;
+    return filtered.sort((a, b) => compareRows(a, b, sortKey) * factor);
+  }, [rows, statusFilter, term, sortKey, sortDir]);
 
   const selected = rows.find((row) => row.id === selectedId) ?? null;
   const mutating = statusMutation.isPending || deleteMutation.isPending;
@@ -237,24 +321,25 @@ function PositionsPage() {
             />
           ) : (
             <div className="w-full overflow-x-auto">
-              <Table className="min-w-[46rem]">
+              <Table className="min-w-[54rem]">
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Market</TableHead>
+                    {sortHead("market")}
                     <TableHead>Chain</TableHead>
                     <TableHead>Side</TableHead>
-                    <TableHead>Size</TableHead>
+                    {sortHead("size")}
                     <TableHead>Entry</TableHead>
                     <TableHead>Current</TableHead>
-                    <TableHead>P/L</TableHead>
-                    <TableHead>Status</TableHead>
+                    {sortHead("pnl")}
+                    {sortHead("created_at")}
+                    {sortHead("status")}
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {visible.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={9} className="p-0">
+                      <TableCell colSpan={10} className="p-0">
                         {rows.length === 0 ? (
                           <EmptyState
                             title="No positions yet"
@@ -304,12 +389,17 @@ function PositionsPage() {
                           </TableCell>
                           <TableCell>{row.chain}</TableCell>
                           <TableCell className="capitalize">{row.side}</TableCell>
-                          <TableCell>{row.size}</TableCell>
+                          <TableCell className="text-right">{row.size}</TableCell>
                           <TableCell>{money(row.entry_price)}</TableCell>
                           <TableCell>
                             {row.current_price == null ? "—" : money(row.current_price)}
                           </TableCell>
-                          <TableCell>{value == null ? "—" : money(value)}</TableCell>
+                          <TableCell className="text-right">
+                            {value == null ? "—" : money(value)}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            {shortDate(row.created_at)}
+                          </TableCell>
                           <TableCell>
                             <Badge variant={row.status === "open" ? "default" : "secondary"}>
                               {row.status}
