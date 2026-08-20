@@ -1975,6 +1975,7 @@ function PositionsPage() {
                     event.preventDefault();
                     requestBulkDelete();
                     return;
+                  }
                   // Alt + E exports saved views without leaving the menu.
                   if (event.altKey && (event.key === "e" || event.key === "E")) {
                     event.preventDefault();
