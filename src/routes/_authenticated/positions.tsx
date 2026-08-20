@@ -421,33 +421,50 @@ function PositionsPage() {
 
   const saveCurrentView = () => {
     const name = viewName.trim().slice(0, 60);
-    if (!name) return;
+    if (!name) {
+      setViewNameError("Enter a name for this view before confirming.");
+      setStatusMessage("Enter a name for this view before confirming.");
+      return;
+    }
 
     if (renamingViewId) {
       const target = savedViews.find((v) => v.id === renamingViewId);
+      if (savedViews.some((v) => v.name === name && v.id !== renamingViewId)) {
+        const message = `Another saved view is already called “${name}”. Choose a different name.`;
+        setViewNameError(message);
+        setStatusMessage(message);
+        return;
+      }
       const before = savedViews;
       setPrefs((prev) => ({
         ...prev,
         savedViews: prev.savedViews.map((v) => (v.id === renamingViewId ? { ...v, name } : v)),
+        lastAppliedViewName:
+          prev.lastAppliedViewName === target?.name ? name : prev.lastAppliedViewName,
       }));
       setSavingView(false);
       setRenamingViewId(null);
       setViewName("");
-      setPrefs((prev) => ({
-        ...prev,
-        lastAppliedViewName:
-          prev.lastAppliedViewName === target?.name ? name : prev.lastAppliedViewName,
-      }));
+      setViewNameError("");
+      // Keep the renamed view highlighted under its new name.
+      setViewSearch("");
+      setViewHighlight(Math.max(0, savedViews.findIndex((v) => v.id === renamingViewId)));
+      setViewHighlightActive(true);
       setStatusMessage(
-        `View “${target?.name ?? name}” renamed to “${name}”. Undo is available.`,
+        `View “${target?.name ?? name}” renamed to “${name}”. It stays highlighted in the Views menu. Undo is available.`,
       );
       offerViewUndo(
         `Renamed view to “${name}”`,
         `View rename undone. “${name}” is called “${target?.name ?? name}” again.`,
-        { savedViews: before },
+        {
+          savedViews: before,
+          lastAppliedViewName: prefs.lastAppliedViewName,
+        },
       );
       return;
     }
+    setViewNameError("");
+
 
     const id = `view-${Date.now().toString(36)}`;
     const view: SavedView = { id, name, ...snapshotOfCurrent() };
