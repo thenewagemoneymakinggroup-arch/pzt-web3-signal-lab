@@ -1548,6 +1548,11 @@ function PositionsPage() {
                     onKeyDown={(event) => {
                       // Let the field own typing; Radix menu typeahead would swallow it.
                       if (event.key !== "Escape" && event.key !== "Tab") event.stopPropagation();
+                      if (event.altKey && (event.key === "h" || event.key === "H")) {
+                        event.preventDefault();
+                        toggleViewHelp();
+                        return;
+                      }
                       if (event.key === "Escape") {
                         event.preventDefault();
                         cancelPendingView();
