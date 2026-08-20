@@ -434,16 +434,28 @@ function PositionsPage() {
 
   const saveCurrentView = () => {
     const name = viewName.trim().slice(0, 60);
+    const target = renamingViewId ? savedViews.find((v) => v.id === renamingViewId) : undefined;
     if (!name) {
-      setViewNameError("Enter a name for this view before confirming.");
-      setStatusMessage("Enter a name for this view before confirming.");
+      const message = renamingViewId
+        ? `Enter a name to rename “${target?.name ?? "this view"}”. A saved view name cannot be empty.`
+        : "Enter a name for this view before confirming.";
+      setViewNameError(message);
+      setStatusMessage(message);
       return;
     }
 
     if (renamingViewId) {
-      const target = savedViews.find((v) => v.id === renamingViewId);
-      if (savedViews.some((v) => v.name === name && v.id !== renamingViewId)) {
-        const message = `Another saved view is already called “${name}”. Choose a different name.`;
+      const clash = savedViews.find(
+        (v) => v.id !== renamingViewId && v.name.toLowerCase() === name.toLowerCase(),
+      );
+      if (clash) {
+        const message = `Another saved view is already called “${clash.name}”. Choose a different name.`;
+        setViewNameError(message);
+        setStatusMessage(message);
+        return;
+      }
+      if (target && target.name === name) {
+        const message = `“${name}” is already the name of this view. Change it or cancel.`;
         setViewNameError(message);
         setStatusMessage(message);
         return;
