@@ -17,6 +17,9 @@ import {
   FileDown,
   Loader2,
   Pencil,
+  Pin,
+  PinOff,
+
   RotateCcw,
   Rows3,
   HelpCircle,
@@ -117,10 +120,13 @@ import {
   type ImportRekey,
 } from "@/lib/positions-views-io";
 import {
+  describeSavedView,
   focusTrapNext,
   nextHighlight,
   shouldAnnounce,
+  sortSavedViews,
   validateViewName,
+  VIEW_SORT_LABELS,
 } from "@/lib/positions-views-helpers";
 import {
   DEFAULT_PREFS,
@@ -132,6 +138,8 @@ import {
   type SortDir,
   type SortKey,
   type StatusFilter,
+  type ViewSort,
+
 } from "@/lib/positions-view-prefs";
 
 
@@ -424,9 +432,40 @@ function PositionsPage() {
   const savedViews = prefs.savedViews;
   const activeViewId = prefs.activeViewId;
   const lastAppliedViewName = prefs.lastAppliedViewName;
-  const visibleViews = savedViews.filter((view) =>
-    view.name.toLowerCase().includes(viewSearch.trim().toLowerCase()),
+  const viewSort = prefs.viewSort;
+  const visibleViews = sortSavedViews(
+    savedViews.filter((view) =>
+      view.name.toLowerCase().includes(viewSearch.trim().toLowerCase()),
+    ),
+    viewSort,
   );
+  const highlightedView = viewHighlightActive ? visibleViews[viewHighlight] : undefined;
+
+  /** Changes the saved-views ordering and announces the choice. */
+  const changeViewSort = (value: ViewSort) => {
+    setPrefs((prev) => ({ ...prev, viewSort: value }));
+    setViewHighlight(0);
+    setViewHighlightActive(false);
+    setStatusMessage(
+      `Saved views sorted by ${VIEW_SORT_LABELS[value]}. Pinned views stay at the top of the list.`,
+    );
+  };
+
+  /** Pins or unpins a saved view; pinned views are listed first and the state persists. */
+  const toggleViewPin = (id: string) => {
+    const view = savedViews.find((v) => v.id === id);
+    if (!view) return;
+    setPrefs((prev) => ({
+      ...prev,
+      savedViews: prev.savedViews.map((v) => (v.id === id ? { ...v, pinned: !v.pinned } : v)),
+    }));
+    setStatusMessage(
+      view.pinned
+        ? `Saved view “${view.name}” unpinned. It returns to the ${VIEW_SORT_LABELS[viewSort]} ordering.`
+        : `Saved view “${view.name}” pinned. It now appears at the top of the Views menu.`,
+    );
+  };
+
 
   const snapshotOfCurrent = () => ({
     sortKey: prefs.sortKey,
@@ -487,7 +526,13 @@ function PositionsPage() {
 
 
     const id = `view-${Date.now().toString(36)}`;
-    const view: SavedView = { id, name, ...snapshotOfCurrent() };
+    const view: SavedView = {
+      id,
+      name,
+      ...snapshotOfCurrent(),
+      pinned: false,
+      lastAppliedAt: null,
+    };
     setPrefs((prev) => ({
       ...prev,
       savedViews: [...prev.savedViews.filter((v) => v.name !== name), view].slice(-25),
@@ -585,6 +630,7 @@ function PositionsPage() {
       columnOrder: orderColumns(prefs.columnOrder),
       activeViewId: prefs.activeViewId,
       lastAppliedViewName: prefs.lastAppliedViewName,
+      savedViews: prefs.savedViews,
     };
     setPrefs((prev) => ({
       ...prev,
@@ -596,6 +642,9 @@ function PositionsPage() {
       columnOrder: orderColumns(view.columnOrder),
       activeViewId: view.id,
       lastAppliedViewName: view.name,
+      savedViews: prev.savedViews.map((v) =>
+        v.id === view.id ? { ...v, lastAppliedAt: Date.now() } : v,
+      ),
     }));
     const visible = orderColumns(view.columnOrder).filter(
       (c) => !view.hiddenColumns.includes(c),
@@ -1594,6 +1643,18 @@ function PositionsPage() {
                     return;
                   }
                   // Alt + R opens the rename dialog for the highlighted view.
+                  if (event.altKey && (event.key === "p" || event.key === "P")) {
+                    event.preventDefault();
+                    const target = viewHighlightActive ? visibleViews[viewHighlight] : undefined;
+                    if (!target) {
+                      setStatusMessage(
+                        "Highlight a saved view with the arrow keys before pinning it with Alt plus P.",
+                      );
+                      return;
+                    }
+                    toggleViewPin(target.id);
+                    return;
+                  }
                   if (event.altKey && (event.key === "r" || event.key === "R")) {
                     event.preventDefault();
                     const highlighted = viewHighlightActive ? visibleViews[viewHighlight] : undefined;
@@ -1661,7 +1722,7 @@ function PositionsPage() {
                     className="h-9"
                     placeholder="Find a view…"
                     aria-label="Search saved views by name. Press slash to return here, Escape to close the menu."
-                    aria-describedby="view-filter-count"
+                    aria-describedby="view-filter-count view-preview"
                     aria-activedescendant={
                       viewHighlightActive && visibleViews[viewHighlight]
                         ? `view-option-${visibleViews[viewHighlight]!.id}`
@@ -1778,6 +1839,65 @@ function PositionsPage() {
                       Last applied: {lastAppliedViewName}
                     </p>
                   ) : null}
+                  <fieldset className="mt-2 rounded-md border border-border/60 p-2">
+                    <legend className="text-support px-1 text-muted-foreground">
+                      <ArrowUpDown aria-hidden className="mr-1 inline size-3" />
+                      Order saved views
+                    </legend>
+                    <div
+                      role="radiogroup"
+                      aria-label="Order saved views. Pinned views always stay at the top."
+                      className="flex flex-wrap gap-1"
+                    >
+                      {(["manual", "name", "recent"] as ViewSort[]).map((option) => (
+                        <button
+                          key={option}
+                          type="button"
+                          role="radio"
+                          aria-checked={viewSort === option}
+                          aria-label={`Order saved views by ${VIEW_SORT_LABELS[option]}`}
+                          className={cn(
+                            "text-support min-h-11 rounded-md border border-border/60 px-2 sm:min-h-8",
+                            "motion-safe:transition-colors motion-reduce:transition-none",
+                            "focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none",
+                            viewSort === option
+                              ? "border-primary bg-primary/10 text-primary font-medium"
+                              : "text-muted-foreground hover:text-foreground",
+                          )}
+                          onClick={() => changeViewSort(option)}
+                          onKeyDown={(event) => {
+                            if (event.key !== "Escape" && event.key !== "Tab")
+                              event.stopPropagation();
+                          }}
+                        >
+                          {VIEW_SORT_LABELS[option]}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <div
+                    id="view-preview"
+                    role="status"
+                    aria-live="polite"
+                    aria-label="Highlighted saved view details"
+                    className="text-support mt-2 rounded-md border border-border/60 bg-muted/30 p-2"
+                  >
+                    {highlightedView ? (
+                      <>
+                        <p className="truncate font-medium text-foreground">
+                          {highlightedView.pinned ? "Pinned · " : ""}
+                          {highlightedView.name}
+                        </p>
+                        <p className="text-muted-foreground">
+                          {describeSavedView(highlightedView)}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-muted-foreground">
+                        No view highlighted. Use the arrow keys to preview a saved view here.
+                      </p>
+                    )}
+                  </div>
                   <Button
                     type="button"
                     size="sm"
@@ -1817,6 +1937,10 @@ function PositionsPage() {
                       <div className="flex justify-between gap-2">
                         <dt>Toggle this help</dt>
                         <dd className="text-foreground">Alt + H</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt>Pin / unpin highlighted</dt>
+                        <dd className="text-foreground">Alt + P</dd>
                       </div>
                       <div className="flex justify-between gap-2">
                         <dt>Rename highlighted</dt>
@@ -1887,7 +2011,30 @@ function PositionsPage() {
                           aria-current={activeViewId === view.id ? "true" : undefined}
                           onSelect={() => applyView(view.id)}
                         >
-                          <span className="truncate">{view.name}</span>
+                          <span className="flex min-w-0 items-center gap-1">
+                            {view.pinned ? (
+                              <Pin aria-hidden className="size-3 shrink-0 text-primary" />
+                            ) : null}
+                            <span className="truncate">{view.name}</span>
+                          </span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className={cn(
+                            "min-h-11 min-w-11 shrink-0 justify-center sm:min-h-9 sm:min-w-9",
+                            view.pinned && "text-primary",
+                          )}
+                          aria-label={`${view.pinned ? "Unpin" : "Pin"} saved view ${view.name}${view.pinned ? "" : " so it stays at the top of the Views menu"}`}
+                          aria-pressed={view.pinned}
+                          onSelect={(event) => {
+                            event.preventDefault();
+                            toggleViewPin(view.id);
+                          }}
+                        >
+                          {view.pinned ? (
+                            <PinOff aria-hidden className="size-4" />
+                          ) : (
+                            <Pin aria-hidden className="size-4" />
+                          )}
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           className="min-h-11 min-w-11 shrink-0 justify-center sm:min-h-9 sm:min-w-9"

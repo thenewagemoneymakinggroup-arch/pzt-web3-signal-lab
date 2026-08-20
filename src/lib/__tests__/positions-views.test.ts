@@ -16,6 +16,8 @@ const view = (id: string, name: string): SavedView => ({
   search: "",
   hiddenColumns: [],
   columnOrder: [],
+  pinned: false,
+  lastAppliedAt: null,
 });
 
 describe("aria-live de-duplication", () => {

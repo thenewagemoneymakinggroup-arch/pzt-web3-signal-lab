@@ -51,7 +51,10 @@ const savedViewSchema = z.object({
   search: z.string().max(120, "search is longer than 120 characters"),
   hiddenColumns: z.array(columnId).max(COLUMN_IDS.length),
   columnOrder: z.array(columnId).max(COLUMN_IDS.length),
+  pinned: z.boolean().optional(),
+  lastAppliedAt: z.number().finite().nullable().optional(),
 });
+
 
 const fileSchema = z.object({
   views: z.array(z.unknown()).min(1, "the file contains no views"),
@@ -199,7 +202,10 @@ export function parseViewsFileStrict(text: string): ImportResult {
       ...parsed.data,
       hiddenColumns: parsed.data.hiddenColumns,
       columnOrder: orderColumns(parsed.data.columnOrder),
+      pinned: parsed.data.pinned === true,
+      lastAppliedAt: parsed.data.lastAppliedAt ?? null,
     });
+
   });
 
   // Deterministic duplicate-ID resolution: identical id + identical name is a
