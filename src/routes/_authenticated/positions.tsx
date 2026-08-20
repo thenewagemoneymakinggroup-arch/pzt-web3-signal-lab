@@ -19,7 +19,6 @@ import {
   Pencil,
   Pin,
   PinOff,
-  ArrowUpDown,
 
   RotateCcw,
   Rows3,
