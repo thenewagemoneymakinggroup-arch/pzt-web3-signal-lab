@@ -1,13 +1,28 @@
 import { useEffect, useState } from "react";
 import {
+  COLUMN_IDS,
   DEFAULT_HIDDEN_COLUMNS,
   isColumnId,
+  orderColumns,
   type ColumnId,
 } from "@/lib/positions-columns";
 
 export type SortKey = "status" | "market" | "size" | "created_at" | "pnl";
 export type SortDir = "asc" | "desc";
 export type StatusFilter = "all" | "open" | "closed";
+export type Density = "comfortable" | "compact";
+
+/** A named snapshot of filters, sort order, and visible columns. */
+export type SavedView = {
+  id: string;
+  name: string;
+  sortKey: SortKey;
+  sortDir: SortDir;
+  statusFilter: StatusFilter;
+  search: string;
+  hiddenColumns: ColumnId[];
+  columnOrder: ColumnId[];
+};
 
 export type PositionsViewPrefs = {
   sortKey: SortKey;
@@ -17,6 +32,10 @@ export type PositionsViewPrefs = {
   selectedId: string | null;
   scrollY: number;
   hiddenColumns: ColumnId[];
+  columnOrder: ColumnId[];
+  density: Density;
+  savedViews: SavedView[];
+  activeViewId: string | null;
 };
 
 const STORAGE_KEY = "pzt.positions.view";
@@ -32,29 +51,61 @@ export const DEFAULT_PREFS: PositionsViewPrefs = {
   selectedId: null,
   scrollY: 0,
   hiddenColumns: DEFAULT_HIDDEN_COLUMNS,
+  columnOrder: COLUMN_IDS,
+  density: "comfortable",
+  savedViews: [],
+  activeViewId: null,
 };
+
+function sortKeyOf(value: unknown, fallback: SortKey): SortKey {
+  return SORT_KEYS.includes(value as SortKey) ? (value as SortKey) : fallback;
+}
+
+function statusOf(value: unknown, fallback: StatusFilter): StatusFilter {
+  return STATUS_FILTERS.includes(value as StatusFilter) ? (value as StatusFilter) : fallback;
+}
+
+function columnsOf(value: unknown, fallback: ColumnId[]): ColumnId[] {
+  return Array.isArray(value) ? (value.filter(isColumnId) as ColumnId[]) : fallback;
+}
+
+function parseSavedViews(value: unknown): SavedView[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null)
+    .filter((item) => typeof item["id"] === "string" && typeof item["name"] === "string")
+    .slice(0, 25)
+    .map((item) => ({
+      id: item["id"] as string,
+      name: (item["name"] as string).slice(0, 60),
+      sortKey: sortKeyOf(item["sortKey"], DEFAULT_PREFS.sortKey),
+      sortDir: item["sortDir"] === "asc" ? "asc" : "desc",
+      statusFilter: statusOf(item["statusFilter"], "all"),
+      search: typeof item["search"] === "string" ? (item["search"] as string).slice(0, 120) : "",
+      hiddenColumns: columnsOf(item["hiddenColumns"], DEFAULT_HIDDEN_COLUMNS),
+      columnOrder: orderColumns(columnsOf(item["columnOrder"], COLUMN_IDS)),
+    }));
+}
 
 function parse(raw: string | null): PositionsViewPrefs {
   if (!raw) return DEFAULT_PREFS;
   try {
     const value = JSON.parse(raw) as Partial<PositionsViewPrefs>;
     return {
-      sortKey: SORT_KEYS.includes(value.sortKey as SortKey)
-        ? (value.sortKey as SortKey)
-        : DEFAULT_PREFS.sortKey,
+      sortKey: sortKeyOf(value.sortKey, DEFAULT_PREFS.sortKey),
       sortDir: value.sortDir === "asc" ? "asc" : "desc",
-      statusFilter: STATUS_FILTERS.includes(value.statusFilter as StatusFilter)
-        ? (value.statusFilter as StatusFilter)
-        : DEFAULT_PREFS.statusFilter,
+      statusFilter: statusOf(value.statusFilter, DEFAULT_PREFS.statusFilter),
       search: typeof value.search === "string" ? value.search.slice(0, 120) : "",
       selectedId: typeof value.selectedId === "string" ? value.selectedId : null,
       scrollY:
         typeof value.scrollY === "number" && Number.isFinite(value.scrollY) && value.scrollY >= 0
           ? value.scrollY
           : 0,
-      hiddenColumns: Array.isArray(value.hiddenColumns)
-        ? (value.hiddenColumns.filter(isColumnId) as ColumnId[])
-        : DEFAULT_HIDDEN_COLUMNS,
+      hiddenColumns: columnsOf(value.hiddenColumns, DEFAULT_HIDDEN_COLUMNS),
+      columnOrder: orderColumns(columnsOf(value.columnOrder, COLUMN_IDS)),
+      density: value.density === "compact" ? "compact" : "comfortable",
+      savedViews: parseSavedViews(value.savedViews),
+      activeViewId: typeof value.activeViewId === "string" ? value.activeViewId : null,
     };
   } catch {
     return DEFAULT_PREFS;
@@ -62,7 +113,8 @@ function parse(raw: string | null): PositionsViewPrefs {
 }
 
 /**
- * Persists the positions list view (sort column, direction, status filter, search, selected row, scroll offset, visible columns) to
+ * Persists the positions list view (sort column, direction, status filter, search, selected row,
+ * scroll offset, visible columns, column order, row density, and named saved views) to
  * localStorage so it survives reloads and future sessions. Reads happen after
  * hydration to keep SSR markup stable.
  */
