@@ -144,7 +144,16 @@ function parse(raw: string | null): PositionsViewPrefs {
         typeof value.lastAppliedViewName === "string"
           ? value.lastAppliedViewName.slice(0, 60)
           : null,
+      viewSearch: typeof value.viewSearch === "string" ? value.viewSearch.slice(0, 120) : "",
+      viewHighlightId: typeof value.viewHighlightId === "string" ? value.viewHighlightId : null,
+      viewScrollTop:
+        typeof value.viewScrollTop === "number" &&
+        Number.isFinite(value.viewScrollTop) &&
+        value.viewScrollTop >= 0
+          ? value.viewScrollTop
+          : 0,
     };
+
   } catch {
     return DEFAULT_PREFS;
   }
