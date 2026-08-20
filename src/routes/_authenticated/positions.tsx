@@ -172,20 +172,20 @@ function PositionsPage() {
   const unrealised = open.reduce((total, row) => total + (pnl(row) ?? 0), 0);
 
   const term = search.trim().toLowerCase();
-  const visible = useMemo(
-    () =>
-      rows.filter((row) => {
-        if (statusFilter !== "all" && row.status !== statusFilter) return false;
-        if (term === "") return true;
-        return (
-          row.market.toLowerCase().includes(term) ||
-          row.chain.toLowerCase().includes(term) ||
-          row.side.toLowerCase().includes(term) ||
-          (row.notes ?? "").toLowerCase().includes(term)
-        );
-      }),
-    [rows, statusFilter, term],
-  );
+  const visible = useMemo(() => {
+    const filtered = rows.filter((row) => {
+      if (statusFilter !== "all" && row.status !== statusFilter) return false;
+      if (term === "") return true;
+      return (
+        row.market.toLowerCase().includes(term) ||
+        row.chain.toLowerCase().includes(term) ||
+        row.side.toLowerCase().includes(term) ||
+        (row.notes ?? "").toLowerCase().includes(term)
+      );
+    });
+    const factor = sortDir === "asc" ? 1 : -1;
+    return filtered.sort((a, b) => compareRows(a, b, sortKey) * factor);
+  }, [rows, statusFilter, term, sortKey, sortDir]);
 
   const selected = rows.find((row) => row.id === selectedId) ?? null;
   const mutating = statusMutation.isPending || deleteMutation.isPending;
