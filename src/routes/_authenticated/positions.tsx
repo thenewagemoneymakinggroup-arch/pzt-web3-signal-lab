@@ -1485,6 +1485,12 @@ function PositionsPage() {
                   cancelPendingView();
                 }}
                 onKeyDown={(event) => {
+                  // Alt + H toggles the shortcuts help panel without leaving the menu.
+                  if (event.altKey && (event.key === "h" || event.key === "H")) {
+                    event.preventDefault();
+                    toggleViewHelp();
+                    return;
+                  }
                   // "/" jumps to the search box from anywhere in the menu.
                   if (event.key === "/" && event.target !== viewSearchRef.current) {
                     event.preventDefault();
