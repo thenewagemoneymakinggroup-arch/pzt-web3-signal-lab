@@ -46,6 +46,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  createPosition,
   deletePosition,
   listPositions,
   setPositionStatus,
@@ -170,11 +171,15 @@ function PositionsPage() {
   const { sortKey, sortDir, statusFilter } = prefs;
   const search = prefs.search;
   const setSearch = (value: string) => setPrefs((prev) => ({ ...prev, search: value }));
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedId = prefs.selectedId;
+  const setSelectedId = (value: string | null) =>
+    setPrefs((prev) => ({ ...prev, selectedId: value }));
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [sortAnnouncement, setSortAnnouncement] = useState("");
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
+  const [exporting, setExporting] = useState(false);
   const detailsRef = useRef<HTMLDivElement>(null);
+  const userSelectedRef = useRef(false);
 
   const setStatusFilter = (value: StatusFilter) =>
     setPrefs((prev) => ({ ...prev, statusFilter: value }));
@@ -202,12 +207,48 @@ function PositionsPage() {
 
   const toggle = useServerFn(setPositionStatus);
   const remove = useServerFn(deletePosition);
+  const create = useServerFn(createPosition);
+
+  const restoreMutation = useMutation({
+    mutationFn: async (row: PositionRow) => {
+      const created = await create({
+        data: {
+          market: row.market,
+          chain: row.chain,
+          side: row.side === "short" ? "short" : "long",
+          size: row.size,
+          entry_price: row.entry_price,
+          current_price: row.current_price,
+          notes: row.notes,
+        },
+      });
+      if (row.status === "closed") {
+        await toggle({ data: { id: created.id, status: "closed" } });
+      }
+      return created;
+    },
+    onSuccess: async () => {
+      toast.success("Position restored");
+      await queryClient.invalidateQueries({ queryKey: ["positions"] });
+    },
+    onError: (error: unknown, row) => {
+      toast.error(errorMessage(error, "Could not restore the position"), {
+        action: { label: "Retry", onClick: () => restoreMutation.mutate(row) },
+      });
+    },
+  });
 
   const statusMutation = useMutation({
     mutationFn: (input: { id: string; status: "open" | "closed" }) => toggle({ data: input }),
     onMutate: (input) => setPendingId(input.id),
     onSuccess: async (_data, input) => {
-      toast.success(input.status === "closed" ? "Position closed" : "Position reopened");
+      const previous = input.status === "closed" ? "open" : "closed";
+      toast.success(input.status === "closed" ? "Position closed" : "Position reopened", {
+        action: {
+          label: "Undo",
+          onClick: () => statusMutation.mutate({ id: input.id, status: previous }),
+        },
+      });
       await queryClient.invalidateQueries({ queryKey: ["positions"] });
     },
     onError: (error: unknown, input) => {
@@ -222,10 +263,17 @@ function PositionsPage() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (input: { id: string }) => remove({ data: input }),
+    mutationFn: (input: { id: string; snapshot: PositionRow }) =>
+      remove({ data: { id: input.id } }),
     onMutate: (input) => setPendingId(input.id),
     onSuccess: async (_data, input) => {
-      toast.success("Position removed");
+      const snapshot = input.snapshot;
+      toast.success("Position removed", {
+        action: {
+          label: "Undo",
+          onClick: () => restoreMutation.mutate(snapshot),
+        },
+      });
       if (selectedId === input.id) setSelectedId(null);
       await queryClient.invalidateQueries({ queryKey: ["positions"] });
     },
@@ -267,9 +315,16 @@ function PositionsPage() {
   const selected = rows.find((row) => row.id === selectedId) ?? null;
   const mutating = statusMutation.isPending || deleteMutation.isPending;
 
+  // Focus the panel only after a user selects a row, not on a restored selection.
   useEffect(() => {
-    if (selected) detailsRef.current?.focus();
+    if (selected && userSelectedRef.current) detailsRef.current?.focus();
   }, [selected?.id]);
+
+  // Clear a persisted selection whose row no longer exists.
+  useEffect(() => {
+    if (!query.isSuccess || !selectedId) return;
+    if (!rows.some((row) => row.id === selectedId)) setSelectedId(null);
+  }, [query.isSuccess, rows, selectedId]);
 
   const focusRowTrigger = (id: string) => {
     const candidates = Array.from(
@@ -290,6 +345,7 @@ function PositionsPage() {
       closeDetails();
       return;
     }
+    userSelectedRef.current = true;
     setSelectedId(id);
   };
 
@@ -297,21 +353,50 @@ function PositionsPage() {
 
   const runConfirmed = () => {
     if (!confirm) return;
-    if (confirm.kind === "delete") deleteMutation.mutate({ id: confirm.id });
-    else statusMutation.mutate({ id: confirm.id, status: confirm.kind === "close" ? "closed" : "open" });
+    if (confirm.kind === "delete") {
+      const snapshot = rows.find((row) => row.id === confirm.id);
+      if (!snapshot) {
+        toast.error("That position is no longer available.");
+        setConfirm(null);
+        return;
+      }
+      deleteMutation.mutate({ id: confirm.id, snapshot });
+    }
+    else
+      statusMutation.mutate({
+        id: confirm.id,
+        status: confirm.kind === "close" ? "closed" : "open",
+      });
     setConfirm(null);
   };
 
-  const exportCsv = () => {
+  const exportCsv = async () => {
+    if (exporting) return;
     if (visible.length === 0) {
       toast.error("Nothing to export with the current filters.");
       return;
     }
-    downloadCsv(
-      `pzt-positions-${statusFilter}-${sortKey}-${sortDir}.csv`,
-      buildPositionsCsv(visible),
-    );
-    toast.success(`Exported ${visible.length} position${visible.length === 1 ? "" : "s"} to CSV`);
+    setExporting(true);
+    const pending = toast.loading(`Preparing CSV for ${visible.length} positions…`);
+    try {
+      // Yield a frame so the pending toast paints before the blob work.
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+      downloadCsv(
+        `pzt-positions-${statusFilter}-${sortKey}-${sortDir}.csv`,
+        buildPositionsCsv(visible),
+      );
+      toast.success(
+        `Exported ${visible.length} position${visible.length === 1 ? "" : "s"} to CSV`,
+        { id: pending },
+      );
+    } catch (error) {
+      toast.error(errorMessage(error, "Export failed"), {
+        id: pending,
+        action: { label: "Retry", onClick: () => void exportCsv() },
+      });
+    } finally {
+      setExporting(false);
+    }
   };
 
   const sortHead = (key: SortKey) => {
@@ -394,9 +479,19 @@ function PositionsPage() {
             {query.isFetching && !query.isLoading ? (
               <Loader2 aria-hidden className="size-4 shrink-0 animate-spin text-gold" />
             ) : null}
-            <Button size="sm" variant="outline" onClick={exportCsv}>
-              <Download aria-hidden className="size-4" />
-              Export CSV
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={exporting}
+              aria-busy={exporting}
+              onClick={() => void exportCsv()}
+            >
+              {exporting ? (
+                <Loader2 aria-hidden className="size-4 animate-spin" />
+              ) : (
+                <Download aria-hidden className="size-4" />
+              )}
+              {exporting ? "Exporting…" : "Export CSV"}
             </Button>
             <PositionFormDialog />
           </div>
