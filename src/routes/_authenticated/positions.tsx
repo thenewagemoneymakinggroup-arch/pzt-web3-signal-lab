@@ -288,14 +288,15 @@ function PositionsPage() {
               <Table className="min-w-[46rem]">
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Market</TableHead>
+                    {sortHead("market")}
                     <TableHead>Chain</TableHead>
                     <TableHead>Side</TableHead>
-                    <TableHead>Size</TableHead>
+                    {sortHead("size")}
                     <TableHead>Entry</TableHead>
                     <TableHead>Current</TableHead>
-                    <TableHead>P/L</TableHead>
-                    <TableHead>Status</TableHead>
+                    {sortHead("pnl")}
+                    {sortHead("created_at")}
+                    {sortHead("status")}
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
