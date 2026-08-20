@@ -588,15 +588,23 @@ function PositionsPage() {
     setStatusMessage(
       `View “${view.name}” deleted.${wasActive ? " Filters and visible columns are no longer bound to a saved view." : ""} Undo is available.`,
     );
+    // The deleted row is gone, so drop any stale highlight in the results list.
+    setViewHighlight(0);
+    setViewHighlightActive(false);
     requestAnimationFrame(() => viewsTriggerRef.current?.focus());
 
     offerViewUndo(
       `Deleted view “${view.name}”`,
-      `View “${view.name}” restored.`,
+      `Deletion undone — saved view “${view.name}” is restored and highlighted in the Views menu.`,
       {
         savedViews: before,
         activeViewId: wasActive ? id : activeViewId,
         lastAppliedViewName: prefs.lastAppliedViewName,
+      },
+      () => {
+        setViewSearch("");
+        setViewHighlight(Math.max(0, before.findIndex((v) => v.id === id)));
+        setViewHighlightActive(true);
       },
     );
   };
