@@ -2228,8 +2228,19 @@ function PositionsPage() {
         open={savingView}
         onOpenChange={(open) => {
           setSavingView(open);
-          if (!open) setRenamingViewId(null);
+          if (!open) {
+            const target = savedViews.find((v) => v.id === renamingViewId);
+            if (target) {
+              setStatusMessage(
+                `Rename cancelled. Saved view “${target.name}” keeps its name. Focus returned to the Views button.`,
+              );
+              requestAnimationFrame(() => viewsTriggerRef.current?.focus());
+            }
+            setRenamingViewId(null);
+            setViewNameError("");
+          }
         }}
+
       >
         <DialogContent>
           <DialogHeader>
