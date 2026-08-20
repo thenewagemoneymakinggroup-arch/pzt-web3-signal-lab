@@ -69,7 +69,7 @@ function columnsOf(value: unknown, fallback: ColumnId[]): ColumnId[] {
   return Array.isArray(value) ? (value.filter(isColumnId) as ColumnId[]) : fallback;
 }
 
-function parseSavedViews(value: unknown): SavedView[] {
+export function parseSavedViews(value: unknown): SavedView[] {
   if (!Array.isArray(value)) return [];
   return value
     .filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null)

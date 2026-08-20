@@ -13,12 +13,14 @@ import {
   Columns3,
   Copy,
   Download,
+  FileDown,
   Loader2,
   Pencil,
   RotateCcw,
   Rows3,
   Search,
   Trash2,
+  Upload,
 
 } from "lucide-react";
 
@@ -97,6 +99,12 @@ import {
   type PositionRow,
 } from "@/lib/positions.functions";
 import { buildPositionsCsv, downloadCsv } from "@/lib/positions-csv";
+import {
+  buildViewsFile,
+  downloadJson,
+  mergeViews,
+  parseViewsFile,
+} from "@/lib/positions-views-io";
 import {
   DEFAULT_PREFS,
   usePositionsViewPrefs,
@@ -243,6 +251,11 @@ function PositionsPage() {
   const [viewName, setViewName] = useState("");
   const [renamingViewId, setRenamingViewId] = useState<string | null>(null);
   const columnFocusRef = useRef<string | null>(null);
+  const [viewsOpen, setViewsOpen] = useState(false);
+  const viewsTriggerRef = useRef<HTMLButtonElement>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
+  const applyViewRef = useRef<((id: string) => void) | null>(null);
+  const savedViewsRef = useRef<SavedView[]>([]);
 
 
   const setStatusFilter = (value: StatusFilter) =>
@@ -270,6 +283,16 @@ function PositionsPage() {
 
   /** Restores every layout preference: filters, search, sort, columns, order, and density. */
   const resetLayout = () => {
+    const snapshot = {
+      sortKey: prefs.sortKey,
+      sortDir: prefs.sortDir,
+      statusFilter: prefs.statusFilter,
+      search: prefs.search,
+      hiddenColumns: prefs.hiddenColumns,
+      columnOrder: orderColumns(prefs.columnOrder),
+      density: prefs.density,
+      activeViewId: prefs.activeViewId,
+    };
     setPrefs((prev) => ({
       ...prev,
       sortKey: DEFAULT_PREFS.sortKey,
@@ -281,11 +304,27 @@ function PositionsPage() {
       density: DEFAULT_PREFS.density,
       activeViewId: null,
     }));
+    const restore = () => {
+      setPrefs((prev) => ({ ...prev, ...snapshot }));
+      setStatusMessage("Layout reset undone. Your previous filters, columns, and density are back.");
+      toast.success("Layout reset undone");
+    };
     setStatusMessage(
-      "Table reset to defaults. Filters, sort order, visible columns, column order, and row density restored.",
+      "Table reset to defaults. Filters, sort order, visible columns, column order, and row density restored. Undo is available.",
     );
-    toast.success("Table layout reset to defaults");
+    registerUndo("Table layout reset to defaults.", restore);
+    toast.success("Table layout reset to defaults", {
+      description: "Press Control or Command plus Z to undo.",
+      action: {
+        label: "Undo",
+        onClick: () => {
+          undoRef.current = null;
+          restore();
+        },
+      },
+    });
   };
+
 
   const columnOrder = orderColumns(prefs.columnOrder);
   const nudgeColumn = (id: ColumnId, delta: -1 | 1) => {
@@ -431,7 +470,80 @@ function PositionsPage() {
       );
   };
 
+  /** Downloads every saved view as a portable JSON file. */
+  const exportViews = () => {
+    if (savedViews.length === 0) {
+      toast.error("No saved views to export");
+      setStatusMessage("Export cancelled — there are no saved views yet.");
+      return;
+    }
+    try {
+      downloadJson(
+        `pzt-positions-views-${new Date().toISOString().slice(0, 10)}.json`,
+        buildViewsFile(savedViews),
+      );
+      setStatusMessage(`Exported ${savedViews.length} saved views to a JSON file.`);
+      toast.success(`Exported ${savedViews.length} saved view${savedViews.length === 1 ? "" : "s"}`);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "Unknown error";
+      setStatusMessage(`Saved views export failed. ${reason}`);
+      toast.error("Could not export saved views", { description: reason });
+    }
+  };
 
+  /** Reads a previously exported file and merges its views into the current set. */
+  const importViews = async (file: File) => {
+    try {
+      const imported = parseViewsFile(await file.text());
+      const before = savedViews;
+      const { views, added } = mergeViews(before, imported);
+      setPrefs((prev) => ({ ...prev, savedViews: views }));
+      setStatusMessage(`Imported ${added} saved view${added === 1 ? "" : "s"}. Undo is available.`);
+      const restore = () => {
+        setPrefs((prev) => ({ ...prev, savedViews: before }));
+        setStatusMessage("Saved views import undone.");
+      };
+      registerUndo(`Imported ${added} saved views.`, restore);
+      toast.success(`Imported ${added} saved view${added === 1 ? "" : "s"}`, {
+        action: {
+          label: "Undo",
+          onClick: () => {
+            undoRef.current = null;
+            restore();
+          },
+        },
+      });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "Unknown error";
+      setStatusMessage(`Saved views import failed. ${reason}`);
+      toast.error("Could not import saved views", { description: reason });
+    }
+  };
+
+  applyViewRef.current = applyView;
+  savedViewsRef.current = savedViews;
+
+  // Keyboard shortcuts: Ctrl/Cmd + Shift + V opens the Views menu; Alt + 1…9 applies a saved view.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === "v") {
+        event.preventDefault();
+        setViewsOpen(true);
+        requestAnimationFrame(() => viewsTriggerRef.current?.focus());
+        return;
+      }
+      if (event.altKey && !event.metaKey && !event.ctrlKey && /^[1-9]$/.test(event.key)) {
+        const view = savedViewsRef.current[Number(event.key) - 1];
+        if (!view) return;
+        event.preventDefault();
+        applyViewRef.current?.(view.id);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
 
   const applySort = (key: SortKey, dir: SortDir) => {
@@ -1092,9 +1204,15 @@ function PositionsPage() {
               )}
               {exporting ? "Exporting…" : "Export CSV"}
             </Button>
-            <DropdownMenu>
+            <DropdownMenu open={viewsOpen} onOpenChange={setViewsOpen}>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline" aria-label="Saved views">
+                <Button
+                  ref={viewsTriggerRef}
+                  size="sm"
+                  variant="outline"
+                  title="Saved views (Ctrl/Cmd + Shift + V)"
+                  aria-label="Saved views. Shortcut: Control or Command plus Shift plus V. Alt plus a number applies that saved view."
+                >
                   <Bookmark aria-hidden className="size-4" />
                   {savedViews.find((v) => v.id === activeViewId)?.name ?? "Views"}
                 </Button>
@@ -1106,13 +1224,14 @@ function PositionsPage() {
                     No saved views yet.
                   </p>
                 ) : (
-                  savedViews.map((view) => (
+                  savedViews.map((view, viewIndex) => (
                     <div key={view.id} className="flex items-center gap-1 px-1">
                       <DropdownMenuItem
                         className="min-w-0 flex-1"
-                        aria-label={`Apply saved view ${view.name}`}
+                        aria-label={`Apply saved view ${view.name}${viewIndex < 9 ? `. Shortcut Alt plus ${viewIndex + 1}` : ""}`}
                         aria-current={activeViewId === view.id ? "true" : undefined}
                         onSelect={() => applyView(view.id)}
+
                       >
                         <span className="truncate">{view.name}</span>
                       </DropdownMenuItem>
@@ -1157,8 +1276,38 @@ function PositionsPage() {
                 >
                   Save current view…
                 </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  aria-label="Export saved views to a JSON file"
+                  onSelect={() => exportViews()}
+                >
+                  <Upload aria-hidden className="size-4" />
+                  Export views…
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  aria-label="Import saved views from a JSON file"
+                  onSelect={() => {
+                    requestAnimationFrame(() => importInputRef.current?.click());
+                  }}
+                >
+                  <FileDown aria-hidden className="size-4" />
+                  Import views…
+                </DropdownMenuItem>
               </DropdownMenuContent>
+
             </DropdownMenu>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="sr-only"
+              aria-label="Import saved views from a JSON file"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void importViews(file);
+              }}
+            />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button size="sm" variant="outline" aria-label="Row density">
