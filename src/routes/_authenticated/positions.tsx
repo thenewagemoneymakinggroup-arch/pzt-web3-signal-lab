@@ -305,6 +305,22 @@ function PositionsPage() {
     );
   };
 
+  // Keeps keyboard focus on the reorder control the user just activated, even after the
+  // column row changes position inside the menu.
+  useEffect(() => {
+    const token = columnFocusRef.current;
+    if (!token) return;
+    columnFocusRef.current = null;
+    const frame = requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`[data-col-move="${token}"]`);
+      if (el && !el.hasAttribute("data-disabled") && !(el as HTMLButtonElement).disabled) el.focus();
+      else document.querySelector<HTMLElement>(`[data-col-move="${token.split(":")[0]}:${token.endsWith("-1") ? 1 : -1}"]`)?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [prefs.columnOrder]);
+
+
+
   const density = prefs.density;
   const setDensity = (value: Density) => {
     setPrefs((prev) => ({ ...prev, density: value }));
