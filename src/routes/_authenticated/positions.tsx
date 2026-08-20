@@ -12,7 +12,10 @@ import {
   ChevronDown,
   ChevronUp,
   Columns3,
+  Check,
   Copy,
+  Square,
+  CheckSquare,
   Download,
   FileDown,
   Loader2,
@@ -320,6 +323,13 @@ function PositionsPage() {
     schemaVersion: number;
   } | null>(null);
   const [viewsDropActive, setViewsDropActive] = useState(false);
+  /** Inline rename state for a saved view row inside the Views menu. */
+  const [inlineRenameId, setInlineRenameId] = useState<string | null>(null);
+  const [inlineRenameValue, setInlineRenameValue] = useState("");
+  const inlineRenameRef = useRef<HTMLInputElement>(null);
+  /** Ids of saved views ticked for bulk actions. */
+  const [selectedViewIds, setSelectedViewIds] = useState<string[]>([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
 
   const setStatusFilter = (value: StatusFilter) =>
@@ -588,6 +598,7 @@ function PositionsPage() {
     undoneMessage: string,
     snapshot: Partial<PositionsViewPrefs>,
     afterRestore?: () => void,
+    actionLabel = "Undo",
   ) => {
     const restore = () => {
       setPrefs((prev) => ({ ...prev, ...snapshot }));
@@ -599,8 +610,9 @@ function PositionsPage() {
     registerUndo(`${toastTitle}.`, restore);
     toast.success(toastTitle, {
       description: "Press Control or Command plus Z to undo.",
+      duration: 10_000,
       action: {
-        label: "Undo",
+        label: actionLabel,
         onClick: () => {
           undoRef.current = null;
           restore();
@@ -678,16 +690,17 @@ function PositionsPage() {
         prev.lastAppliedViewName === view.name ? null : prev.lastAppliedViewName,
     }));
     setStatusMessage(
-      `View “${view.name}” deleted.${wasActive ? " Filters and visible columns are no longer bound to a saved view." : ""} Undo is available.`,
+      `View “${view.name}” deleted.${wasActive ? " Filters and visible columns are no longer bound to a saved view." : ""} An undo snackbar is showing — activate Restore, or press Control or Command plus Z, to bring it back.`,
     );
     // The deleted row is gone, so drop any stale highlight in the results list.
     setViewHighlight(0);
     setViewHighlightActive(false);
+    setSelectedViewIds((prev) => prev.filter((v) => v !== id));
     requestAnimationFrame(() => viewsTriggerRef.current?.focus());
 
     offerViewUndo(
       `Deleted view “${view.name}”`,
-      `Deletion undone — saved view “${view.name}” is restored and highlighted in the Views menu.`,
+      `Restored from the undo snackbar — saved view “${view.name}” is back and highlighted in the Views menu.`,
       {
         savedViews: before,
         activeViewId: wasActive ? id : activeViewId,
@@ -698,8 +711,156 @@ function PositionsPage() {
         setViewHighlight(Math.max(0, before.findIndex((v) => v.id === id)));
         setViewHighlightActive(true);
       },
+      "Restore",
     );
   };
+
+  /** Bulk-deletes every ticked saved view, with a restore snackbar. */
+  const bulkDeleteViews = () => {
+    const targets = savedViews.filter((v) => selectedViewIds.includes(v.id));
+    if (targets.length === 0) {
+      setStatusMessage("No saved views are selected, so there is nothing to delete.");
+      return;
+    }
+    const before = savedViews;
+    const names = targets.map((v) => `“${v.name}”`).join(", ");
+    const ids = new Set(targets.map((v) => v.id));
+    setPrefs((prev) => ({
+      ...prev,
+      savedViews: prev.savedViews.filter((v) => !ids.has(v.id)),
+      activeViewId: prev.activeViewId && ids.has(prev.activeViewId) ? null : prev.activeViewId,
+      lastAppliedViewName: targets.some((v) => v.name === prev.lastAppliedViewName)
+        ? null
+        : prev.lastAppliedViewName,
+    }));
+    setSelectedViewIds([]);
+    setViewHighlight(0);
+    setViewHighlightActive(false);
+    setStatusMessage(
+      `${targets.length} saved view${targets.length === 1 ? "" : "s"} deleted: ${names}. An undo snackbar is showing — activate Restore to bring them all back.`,
+    );
+    requestAnimationFrame(() => viewsTriggerRef.current?.focus());
+    offerViewUndo(
+      `Deleted ${targets.length} saved view${targets.length === 1 ? "" : "s"}`,
+      `Bulk deletion undone — ${targets.length} saved view${targets.length === 1 ? "" : "s"} restored: ${names}.`,
+      {
+        savedViews: before,
+        activeViewId: prefs.activeViewId,
+        lastAppliedViewName: prefs.lastAppliedViewName,
+      },
+      () => setSelectedViewIds(targets.map((v) => v.id)),
+      "Restore",
+    );
+  };
+
+  /** Starts inline renaming of a saved view row without leaving the Views menu. */
+  const startInlineRename = (id: string) => {
+    const view = savedViews.find((v) => v.id === id);
+    if (!view) return;
+    setInlineRenameId(id);
+    setInlineRenameValue(view.name);
+    setStatusMessage(
+      `Editing the name of saved view “${view.name}” inline. Type a new name, press Enter to save it or Escape to cancel.`,
+    );
+  };
+
+  /** Cancels inline renaming and returns focus to the saved view row. */
+  const cancelInlineRename = (announce = true) => {
+    const id = inlineRenameId;
+    const view = savedViews.find((v) => v.id === id);
+    setInlineRenameId(null);
+    setInlineRenameValue("");
+    if (announce) {
+      setStatusMessage(
+        view
+          ? `Inline rename cancelled. Saved view “${view.name}” keeps its name.`
+          : "Inline rename cancelled.",
+      );
+    }
+    if (id) requestAnimationFrame(() => document.getElementById(`view-option-${id}`)?.focus());
+  };
+
+  /** Commits an inline rename, announcing the new name or the validation error. */
+  const commitInlineRename = () => {
+    const id = inlineRenameId;
+    if (!id) return;
+    const target = savedViews.find((v) => v.id === id);
+    const check = validateViewName(inlineRenameValue, savedViews, id);
+    if (!check.ok) {
+      setStatusMessage(check.error);
+      return;
+    }
+    const name = check.name;
+    const before = savedViews;
+    setPrefs((prev) => ({
+      ...prev,
+      savedViews: prev.savedViews.map((v) => (v.id === id ? { ...v, name } : v)),
+      lastAppliedViewName:
+        prev.lastAppliedViewName === target?.name ? name : prev.lastAppliedViewName,
+    }));
+    setInlineRenameId(null);
+    setInlineRenameValue("");
+    setStatusMessage(
+      `Saved view renamed from “${target?.name ?? name}” to “${name}”. It stays highlighted in the Views menu. Undo is available.`,
+    );
+    requestAnimationFrame(() => document.getElementById(`view-option-${id}`)?.focus());
+    offerViewUndo(
+      `Renamed view to “${name}”`,
+      `Rename undone. The view is called “${target?.name ?? name}” again.`,
+      { savedViews: before, lastAppliedViewName: prefs.lastAppliedViewName },
+    );
+  };
+
+  /** Ticks or unticks a saved view for bulk actions. */
+  const toggleViewSelection = (id: string) => {
+    const view = savedViews.find((v) => v.id === id);
+    if (!view) return;
+    const wasSelected = selectedViewIds.includes(id);
+    const next = wasSelected
+      ? selectedViewIds.filter((v) => v !== id)
+      : [...selectedViewIds, id];
+    setSelectedViewIds(next);
+    setStatusMessage(
+      `Saved view “${view.name}” ${wasSelected ? "removed from" : "added to"} the selection. ${next.length} view${next.length === 1 ? "" : "s"} selected.`,
+    );
+  };
+
+  /** Selects every saved view currently matching the search filter. */
+  const selectAllVisibleViews = () => {
+    if (visibleViews.length === 0) {
+      setStatusMessage("No saved views match the current search, so nothing was selected.");
+      return;
+    }
+    const ids = visibleViews.map((v) => v.id);
+    const allSelected = ids.every((id) => selectedViewIds.includes(id));
+    setSelectedViewIds(allSelected ? [] : ids);
+    setStatusMessage(
+      allSelected
+        ? "Selection cleared. No saved views are selected."
+        : `${ids.length} filtered saved view${ids.length === 1 ? "" : "s"} selected. Press Alt plus D to delete the selection.`,
+    );
+  };
+
+  const clearViewSelection = () => {
+    setSelectedViewIds([]);
+    setStatusMessage("Selection cleared. No saved views are selected.");
+  };
+
+  /** Opens the bulk delete confirmation dialog for the current selection. */
+  const requestBulkDelete = () => {
+    if (selectedViewIds.length === 0) {
+      setStatusMessage(
+        "Bulk delete is unavailable — select saved views first with Alt plus S, or Alt plus A to select every match.",
+      );
+      return;
+    }
+    setViewsOpen(false);
+    setBulkDeleteOpen(true);
+    setStatusMessage(
+      `Confirm deletion of ${selectedViewIds.length} selected saved view${selectedViewIds.length === 1 ? "" : "s"}, or cancel to keep them.`,
+    );
+  };
+
 
   /** Downloads every saved view as a portable JSON file. */
   const exportViews = () => {
@@ -1777,6 +1938,44 @@ function PositionsPage() {
                     startRenameView(highlighted.id);
                     return;
                   }
+                  // Alt + N starts inline renaming of the highlighted saved view.
+                  if (event.altKey && (event.key === "n" || event.key === "N")) {
+                    event.preventDefault();
+                    const target = viewHighlightActive ? visibleViews[viewHighlight] : undefined;
+                    if (!target) {
+                      setStatusMessage(
+                        "Highlight a saved view with the arrow keys before pressing Alt plus N to edit its name inline.",
+                      );
+                      return;
+                    }
+                    startInlineRename(target.id);
+                    return;
+                  }
+                  // Alt + S ticks or unticks the highlighted saved view.
+                  if (event.altKey && (event.key === "s" || event.key === "S")) {
+                    event.preventDefault();
+                    const target = viewHighlightActive ? visibleViews[viewHighlight] : undefined;
+                    if (!target) {
+                      setStatusMessage(
+                        "Highlight a saved view with the arrow keys before pressing Alt plus S to select it.",
+                      );
+                      return;
+                    }
+                    toggleViewSelection(target.id);
+                    return;
+                  }
+                  // Alt + A selects (or clears) every filtered saved view.
+                  if (event.altKey && (event.key === "a" || event.key === "A")) {
+                    event.preventDefault();
+                    selectAllVisibleViews();
+                    return;
+                  }
+                  // Alt + D opens the bulk delete dialog for the selection.
+                  if (event.altKey && (event.key === "d" || event.key === "D")) {
+                    event.preventDefault();
+                    requestBulkDelete();
+                    return;
+                  }
                   // Alt + E exports saved views without leaving the menu.
                   if (event.altKey && (event.key === "e" || event.key === "E")) {
                     event.preventDefault();
@@ -2103,6 +2302,61 @@ function PositionsPage() {
                     </dl>
                   ) : null}
                 </div>
+                {savedViews.length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-1 px-2 pb-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="min-h-11 sm:min-h-8"
+                      title="Select all matches (Alt + A)"
+                      aria-label={`Select all ${visibleViews.length} matching saved views. Shortcut: Alt plus A.`}
+                      onClick={selectAllVisibleViews}
+                      onKeyDown={(event) => {
+                        if (event.key !== "Escape" && event.key !== "Tab") event.stopPropagation();
+                      }}
+                    >
+                      <CheckSquare aria-hidden className="size-4" />
+                      Select all
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="min-h-11 sm:min-h-8"
+                      disabled={selectedViewIds.length === 0}
+                      aria-label="Clear the saved views selection"
+                      onClick={clearViewSelection}
+                      onKeyDown={(event) => {
+                        if (event.key !== "Escape" && event.key !== "Tab") event.stopPropagation();
+                      }}
+                    >
+                      <X aria-hidden className="size-4" />
+                      Clear
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="min-h-11 text-destructive sm:min-h-8"
+                      disabled={selectedViewIds.length === 0}
+                      title="Delete selected views (Alt + D)"
+                      aria-label={`Delete ${selectedViewIds.length} selected saved views. Opens a confirmation dialog. Shortcut: Alt plus D.`}
+                      onClick={requestBulkDelete}
+                      onKeyDown={(event) => {
+                        if (event.key !== "Escape" && event.key !== "Tab") event.stopPropagation();
+                      }}
+                    >
+                      <Trash2 aria-hidden className="size-4" />
+                      Delete selected
+                    </Button>
+                    <p role="status" aria-live="polite" className="text-support w-full text-muted-foreground">
+                      {selectedViewIds.length === 0
+                        ? "No saved views selected. Alt + S selects the highlighted view, Alt + A selects every match."
+                        : `${selectedViewIds.length} saved view${selectedViewIds.length === 1 ? "" : "s"} selected.`}
+                    </p>
+                  </div>
+                ) : null}
                 {savedViews.length === 0 ? (
                   <p className="text-support px-2 py-1.5 text-muted-foreground">
                     No saved views yet. Use “Save current view…” below to create one.
@@ -2134,31 +2388,110 @@ function PositionsPage() {
                   >
                     {visibleViews.map((view, viewIndex) => (
                       <li key={view.id} className="flex items-center gap-0.5 px-1">
-                        <DropdownMenuItem
-                          id={`view-option-${view.id}`}
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={selectedViewIds.includes(view.id)}
+                          aria-label={`Select saved view ${view.name} for bulk actions. Shortcut: Alt plus S when highlighted.`}
+                          tabIndex={-1}
                           className={cn(
-                            "min-h-11 min-w-0 flex-1 sm:min-h-9",
-                            "motion-safe:transition-colors motion-reduce:transition-none",
-                            view.name === lastAppliedViewName &&
-                              "text-primary ring-1 ring-inset ring-primary/50",
-                            viewHighlightActive &&
-                              viewIndex === viewHighlight &&
-                              "bg-accent text-accent-foreground",
-                            activeViewId === view.id &&
-                              "border-l-2 border-primary pl-2 font-medium",
+                            "flex size-8 shrink-0 items-center justify-center rounded-md border border-border/60",
+                            "focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none",
+                            selectedViewIds.includes(view.id) && "border-primary text-primary",
                           )}
-                          aria-selected={viewHighlightActive && viewIndex === viewHighlight}
-                          aria-label={`Apply saved view ${view.name}${viewIndex < 9 ? `. Shortcut Alt plus ${viewIndex + 1}` : ""}${view.name === lastAppliedViewName ? ". Last applied view" : ""}${cycleIndex === viewIndex ? ". Currently focused by keyboard cycle" : ""}`}
-                          aria-current={activeViewId === view.id ? "true" : undefined}
-                          onSelect={() => applyView(view.id)}
+                          onClick={(event) => {
+                            event.preventDefault();
+                            toggleViewSelection(view.id);
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key !== "Escape" && event.key !== "Tab")
+                              event.stopPropagation();
+                          }}
                         >
-                          <span className="flex min-w-0 items-center gap-1">
-                            {view.pinned ? (
-                              <Pin aria-hidden className="size-3 shrink-0 text-primary" />
-                            ) : null}
-                            <span className="truncate">{view.name}</span>
-                          </span>
-                        </DropdownMenuItem>
+                          {selectedViewIds.includes(view.id) ? (
+                            <Check aria-hidden className="size-4" />
+                          ) : (
+                            <Square aria-hidden className="size-3 text-muted-foreground" />
+                          )}
+                        </button>
+                        {inlineRenameId === view.id ? (
+                          <>
+                            <Label htmlFor={`view-rename-${view.id}`} className="sr-only">
+                              New name for saved view {view.name}
+                            </Label>
+                            <Input
+                              ref={inlineRenameRef}
+                              id={`view-rename-${view.id}`}
+                              autoFocus
+                              className="h-9 min-w-0 flex-1"
+                              value={inlineRenameValue}
+                              aria-label={`Rename saved view ${view.name}. Press Enter to save the new name or Escape to cancel.`}
+                              onChange={(event) => setInlineRenameValue(event.target.value)}
+                              onKeyDown={(event) => {
+                                if (event.key !== "Tab") event.stopPropagation();
+                                if (event.key === "Enter") {
+                                  event.preventDefault();
+                                  commitInlineRename();
+                                } else if (event.key === "Escape") {
+                                  event.preventDefault();
+                                  cancelInlineRename();
+                                }
+                              }}
+                            />
+                            <button
+                              type="button"
+                              tabIndex={-1}
+                              className="flex size-9 shrink-0 items-center justify-center rounded-md text-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                              aria-label={`Save the new name for saved view ${view.name}`}
+                              onClick={commitInlineRename}
+                              onKeyDown={(event) => {
+                                if (event.key !== "Escape" && event.key !== "Tab")
+                                  event.stopPropagation();
+                              }}
+                            >
+                              <Check aria-hidden className="size-4" />
+                            </button>
+                            <button
+                              type="button"
+                              tabIndex={-1}
+                              className="flex size-9 shrink-0 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                              aria-label={`Cancel renaming saved view ${view.name}`}
+                              onClick={() => cancelInlineRename()}
+                              onKeyDown={(event) => {
+                                if (event.key !== "Escape" && event.key !== "Tab")
+                                  event.stopPropagation();
+                              }}
+                            >
+                              <X aria-hidden className="size-4" />
+                            </button>
+                          </>
+                        ) : (
+                          <DropdownMenuItem
+                            id={`view-option-${view.id}`}
+                            className={cn(
+                              "min-h-11 min-w-0 flex-1 sm:min-h-9",
+                              "motion-safe:transition-colors motion-reduce:transition-none",
+                              view.name === lastAppliedViewName &&
+                                "text-primary ring-1 ring-inset ring-primary/50",
+                              viewHighlightActive &&
+                                viewIndex === viewHighlight &&
+                                "bg-accent text-accent-foreground",
+                              activeViewId === view.id &&
+                                "border-l-2 border-primary pl-2 font-medium",
+                            )}
+                            aria-selected={viewHighlightActive && viewIndex === viewHighlight}
+                            aria-label={`Apply saved view ${view.name}${selectedViewIds.includes(view.id) ? ". Selected for bulk actions" : ""}${viewIndex < 9 ? `. Shortcut Alt plus ${viewIndex + 1}` : ""}${view.name === lastAppliedViewName ? ". Last applied view" : ""}${cycleIndex === viewIndex ? ". Currently focused by keyboard cycle" : ""}`}
+                            aria-current={activeViewId === view.id ? "true" : undefined}
+                            onSelect={() => applyView(view.id)}
+                          >
+                            <span className="flex min-w-0 items-center gap-1">
+                              {view.pinned ? (
+                                <Pin aria-hidden className="size-3 shrink-0 text-primary" />
+                              ) : null}
+                              <span className="truncate">{view.name}</span>
+                            </span>
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuItem
                           className={cn(
                             "min-h-11 min-w-11 shrink-0 justify-center sm:min-h-9 sm:min-w-9",
