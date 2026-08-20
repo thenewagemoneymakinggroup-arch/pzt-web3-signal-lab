@@ -1688,6 +1688,10 @@ function PositionsPage() {
                         <dd className="text-foreground">Enter</dd>
                       </div>
                       <div className="flex justify-between gap-2">
+                        <dt>Toggle this help</dt>
+                        <dd className="text-foreground">Alt + H</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
                         <dt>Apply view 1–9</dt>
                         <dd className="text-foreground">Alt + 1–9</dd>
                       </div>
