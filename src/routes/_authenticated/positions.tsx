@@ -66,8 +66,6 @@ import {
 
   DropdownMenuContent,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -1645,6 +1643,18 @@ function PositionsPage() {
                     return;
                   }
                   // Alt + R opens the rename dialog for the highlighted view.
+                  if (event.altKey && (event.key === "p" || event.key === "P")) {
+                    event.preventDefault();
+                    const target = viewHighlightActive ? visibleViews[viewHighlight] : undefined;
+                    if (!target) {
+                      setStatusMessage(
+                        "Highlight a saved view with the arrow keys before pinning it with Alt plus P.",
+                      );
+                      return;
+                    }
+                    toggleViewPin(target.id);
+                    return;
+                  }
                   if (event.altKey && (event.key === "r" || event.key === "R")) {
                     event.preventDefault();
                     const highlighted = viewHighlightActive ? visibleViews[viewHighlight] : undefined;
@@ -1927,6 +1937,10 @@ function PositionsPage() {
                       <div className="flex justify-between gap-2">
                         <dt>Toggle this help</dt>
                         <dd className="text-foreground">Alt + H</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt>Pin / unpin highlighted</dt>
+                        <dd className="text-foreground">Alt + P</dd>
                       </div>
                       <div className="flex justify-between gap-2">
                         <dt>Rename highlighted</dt>
