@@ -1938,6 +1938,43 @@ function PositionsPage() {
                     startRenameView(highlighted.id);
                     return;
                   }
+                  // Alt + N starts inline renaming of the highlighted saved view.
+                  if (event.altKey && (event.key === "n" || event.key === "N")) {
+                    event.preventDefault();
+                    const target = viewHighlightActive ? visibleViews[viewHighlight] : undefined;
+                    if (!target) {
+                      setStatusMessage(
+                        "Highlight a saved view with the arrow keys before pressing Alt plus N to edit its name inline.",
+                      );
+                      return;
+                    }
+                    startInlineRename(target.id);
+                    return;
+                  }
+                  // Alt + S ticks or unticks the highlighted saved view.
+                  if (event.altKey && (event.key === "s" || event.key === "S")) {
+                    event.preventDefault();
+                    const target = viewHighlightActive ? visibleViews[viewHighlight] : undefined;
+                    if (!target) {
+                      setStatusMessage(
+                        "Highlight a saved view with the arrow keys before pressing Alt plus S to select it.",
+                      );
+                      return;
+                    }
+                    toggleViewSelection(target.id);
+                    return;
+                  }
+                  // Alt + A selects (or clears) every filtered saved view.
+                  if (event.altKey && (event.key === "a" || event.key === "A")) {
+                    event.preventDefault();
+                    selectAllVisibleViews();
+                    return;
+                  }
+                  // Alt + D opens the bulk delete dialog for the selection.
+                  if (event.altKey && (event.key === "d" || event.key === "D")) {
+                    event.preventDefault();
+                    requestBulkDelete();
+                    return;
                   // Alt + E exports saved views without leaving the menu.
                   if (event.altKey && (event.key === "e" || event.key === "E")) {
                     event.preventDefault();
