@@ -26,6 +26,17 @@ import {
 
 const CHAINS = ["Ethereum", "Solana", "Base", "Arbitrum", "BNB Chain", "Polygon"];
 
+type PositionInput = {
+  market: string;
+  chain: string;
+  side: "long" | "short";
+  size: number;
+  entry_price: number;
+  current_price: number | null;
+  notes: string | null;
+};
+
+
 export function PositionFormDialog() {
   const [open, setOpen] = useState(false);
   const [market, setMarket] = useState("");
