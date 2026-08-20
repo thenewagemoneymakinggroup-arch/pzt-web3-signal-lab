@@ -1640,14 +1640,12 @@ function PositionsPage() {
                           );
                           return;
                         }
-                        const next = !viewHighlightActive
-                          ? event.key === "ArrowDown"
-                            ? 0
-                            : visibleViews.length - 1
-                          : (viewHighlight +
-                              (event.key === "ArrowDown" ? 1 : -1) +
-                              visibleViews.length) %
-                            visibleViews.length;
+                        const next = nextHighlight(
+                          event.key === "ArrowDown" ? "ArrowDown" : "ArrowUp",
+                          viewHighlight,
+                          viewHighlightActive,
+                          visibleViews.length,
+                        );
                         setViewHighlight(next);
                         setViewHighlightActive(true);
                         setStatusMessage(
