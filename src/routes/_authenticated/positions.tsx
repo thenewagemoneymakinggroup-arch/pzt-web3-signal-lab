@@ -275,6 +275,8 @@ function PositionsPage() {
     added: number;
     replaced: number;
     problems: ImportProblem[];
+    warnings: string[];
+    schemaVersion: number;
   } | null>(null);
 
 
@@ -592,7 +594,7 @@ function PositionsPage() {
   const stageImport = async (file: File) => {
     setViewsError("");
     try {
-      const { views, problems } = parseViewsFileStrict(await file.text());
+      const { views, problems, warnings, schemaVersion } = parseViewsFileStrict(await file.text());
       const plan = planImport(savedViews, views);
       setPendingImport({
         fileName: file.name,
@@ -600,9 +602,11 @@ function PositionsPage() {
         added: plan.added.length,
         replaced: plan.replaced.length,
         problems,
+        warnings,
+        schemaVersion,
       });
       setStatusMessage(
-        `Import ready for review: ${plan.added.length} new views, ${plan.replaced.length} existing views would be replaced${problems.length > 0 ? `, ${problems.length} entries skipped` : ""}. Confirm to continue.`,
+        `Import ready for review: ${plan.added.length} new views, ${plan.replaced.length} existing views would be replaced${problems.length > 0 ? `, ${problems.length} entries skipped` : ""}.${warnings.length > 0 ? ` Warning: ${warnings.join(" ")}` : ""} Confirm to continue.`,
       );
     } catch (error) {
       const reason = error instanceof Error ? error.message : "Unknown error";
@@ -619,7 +623,7 @@ function PositionsPage() {
     setPendingImport(null);
     setPrefs((prev) => ({ ...prev, savedViews: applyImport(prev.savedViews, staged.views) }));
     setStatusMessage(
-      `Imported ${staged.added} new and replaced ${staged.replaced} saved view${staged.replaced === 1 ? "" : "s"}. Undo is available.`,
+      `Imported ${staged.added} new and replaced ${staged.replaced} saved view${staged.replaced === 1 ? "" : "s"}.${staged.warnings.length > 0 ? ` ${staged.warnings.join(" ")}` : ""} Undo is available.`,
     );
     offerViewUndo(
       `Imported ${staged.views.length} saved view${staged.views.length === 1 ? "" : "s"}`,
@@ -1388,7 +1392,19 @@ function PositionsPage() {
               )}
               {exporting ? "Exporting…" : "Export CSV"}
             </Button>
-            <DropdownMenu open={viewsOpen} onOpenChange={setViewsOpen}>
+            <DropdownMenu
+              open={viewsOpen}
+              onOpenChange={(open) => {
+                setViewsOpen(open);
+                // Closing by outside click, Escape, or selection always cancels a pending
+                // Alt+number apply and hands focus back to the Views button.
+                if (!open) {
+                  cycleRef.current = null;
+                  setCycleIndex(null);
+                  requestAnimationFrame(() => viewsTriggerRef.current?.focus());
+                }
+              }}
+            >
               <DropdownMenuTrigger asChild>
                 <Button
                   ref={viewsTriggerRef}
@@ -1472,6 +1488,16 @@ function PositionsPage() {
                         cancelPendingView();
                         return;
                       }
+                      if (event.key === "Home" || event.key === "End") {
+                        if (visibleViews.length === 0) return;
+                        event.preventDefault();
+                        const index = event.key === "Home" ? 0 : visibleViews.length - 1;
+                        setViewHighlight(index);
+                        setStatusMessage(
+                          `${event.key === "Home" ? "First" : "Last"} matching saved view ${index + 1} of ${visibleViews.length}: “${visibleViews[index]!.name}”. Press Enter to apply it.`,
+                        );
+                        return;
+                      }
                       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                         event.preventDefault();
                         if (visibleViews.length === 0) return;
@@ -1544,7 +1570,9 @@ function PositionsPage() {
                           view.name === lastAppliedViewName &&
                             "text-primary ring-1 ring-inset ring-primary/50",
                           viewIndex === viewHighlight && "bg-accent text-accent-foreground",
+                          activeViewId === view.id && "border-l-2 border-primary pl-2 font-medium",
                         )}
+                        aria-selected={viewIndex === viewHighlight}
                         aria-label={`Apply saved view ${view.name}${viewIndex < 9 ? `. Shortcut Alt plus ${viewIndex + 1}` : ""}${view.name === lastAppliedViewName ? ". Last applied view" : ""}${cycleIndex === viewIndex ? ". Currently focused by keyboard cycle" : ""}`}
                         aria-current={activeViewId === view.id ? "true" : undefined}
                         onSelect={() => applyView(view.id)}
@@ -1943,6 +1971,20 @@ function PositionsPage() {
                 : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {pendingImport && pendingImport.warnings.length > 0 ? (
+            <div
+              role="alert"
+              aria-live="assertive"
+              className="text-support rounded-md border border-primary/40 bg-primary/10 p-3"
+            >
+              <p className="font-medium">Format warnings</p>
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
+                {pendingImport.warnings.map((warning) => (
+                  <li key={warning}>{warning}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {pendingImport && pendingImport.problems.length > 0 ? (
             <div className="text-support rounded-md border border-border bg-muted/40 p-3">
               <p className="font-medium">
