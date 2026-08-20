@@ -1547,7 +1547,40 @@ function PositionsPage() {
               <DropdownMenuContent
                 ref={viewsContentRef}
                 align="end"
-                className="max-h-[min(80vh,32rem)] w-[min(18rem,calc(100vw-2rem))] overflow-y-auto sm:w-72"
+                className={`max-h-[min(80vh,32rem)] w-[min(18rem,calc(100vw-2rem))] overflow-y-auto sm:w-72 ${
+                  viewsDropActive ? "ring-2 ring-gold" : ""
+                }`}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  if (!viewsDropActive) {
+                    setViewsDropActive(true);
+                    setStatusMessage(
+                      "Drop a saved views JSON file here to import it. Nothing changes until you confirm.",
+                    );
+                  }
+                }}
+                onDragLeave={(event) => {
+                  if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                  setViewsDropActive(false);
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setViewsDropActive(false);
+                  const files = Array.from(event.dataTransfer?.files ?? []);
+                  if (files.length === 0) {
+                    setViewsError(
+                      "Nothing was dropped. Drag a saved views JSON file, or use Import views… instead.",
+                    );
+                    return;
+                  }
+                  if (files.length > 1) {
+                    setViewsError(
+                      `${files.length} files were dropped. Drop a single saved views JSON file at a time.`,
+                    );
+                    return;
+                  }
+                  void stageImport(files[0]!);
+                }}
 
                 onEscapeKeyDown={(event) => {
                   event.preventDefault();
