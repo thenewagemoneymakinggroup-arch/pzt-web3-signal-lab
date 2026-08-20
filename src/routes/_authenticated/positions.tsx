@@ -289,7 +289,11 @@ function PositionsPage() {
 
   const columnOrder = orderColumns(prefs.columnOrder);
   const nudgeColumn = (id: ColumnId, delta: -1 | 1) => {
-    columnFocusRef.current = id;
+    const order = orderColumns(prefs.columnOrder);
+    const index = order.indexOf(id);
+    if ((delta === -1 && index <= 0) || (delta === 1 && index === order.length - 1)) return;
+    columnFocusRef.current = `${id}:${delta}`;
+
     setPrefs((prev) => ({
       ...prev,
       columnOrder: moveColumn(orderColumns(prev.columnOrder), id, delta),
