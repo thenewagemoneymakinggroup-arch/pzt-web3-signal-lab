@@ -46,7 +46,14 @@ export type PositionsViewPrefs = {
   viewSort: ViewSort;
   /** Name of the most recently applied saved view, kept so it can be highlighted after a reload. */
   lastAppliedViewName: string | null;
+  /** Search query typed into the Views menu; persisted across sessions. */
+  viewSearch: string;
+  /** Id of the saved view highlighted last time the Views menu was open. */
+  viewHighlightId: string | null;
+  /** Scroll offset of the Views menu results list. */
+  viewScrollTop: number;
 };
+
 
 
 const STORAGE_KEY = "pzt.positions.view";
@@ -68,6 +75,10 @@ export const DEFAULT_PREFS: PositionsViewPrefs = {
   activeViewId: null,
   viewSort: "manual",
   lastAppliedViewName: null,
+  viewSearch: "",
+  viewHighlightId: null,
+  viewScrollTop: 0,
+
 
 };
 
@@ -133,7 +144,16 @@ function parse(raw: string | null): PositionsViewPrefs {
         typeof value.lastAppliedViewName === "string"
           ? value.lastAppliedViewName.slice(0, 60)
           : null,
+      viewSearch: typeof value.viewSearch === "string" ? value.viewSearch.slice(0, 120) : "",
+      viewHighlightId: typeof value.viewHighlightId === "string" ? value.viewHighlightId : null,
+      viewScrollTop:
+        typeof value.viewScrollTop === "number" &&
+        Number.isFinite(value.viewScrollTop) &&
+        value.viewScrollTop >= 0
+          ? value.viewScrollTop
+          : 0,
     };
+
   } catch {
     return DEFAULT_PREFS;
   }

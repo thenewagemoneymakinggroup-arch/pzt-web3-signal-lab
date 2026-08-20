@@ -296,8 +296,10 @@ function PositionsPage() {
   const importInputRef = useRef<HTMLInputElement>(null);
   const applyViewRef = useRef<((id: string) => void) | null>(null);
   const savedViewsRef = useRef<SavedView[]>([]);
-  const [viewSearch, setViewSearch] = useState("");
   const viewSearchRef = useRef<HTMLInputElement>(null);
+  const viewsListRef = useRef<HTMLUListElement>(null);
+  const focusViewSearchRef = useRef<(() => void) | null>(null);
+  const restoredViewsMenuRef = useRef(false);
   const viewsContentRef = useRef<HTMLDivElement>(null);
   const [viewHighlight, setViewHighlight] = useState(0);
   const [viewHighlightActive, setViewHighlightActive] = useState(false);
@@ -433,6 +435,10 @@ function PositionsPage() {
   const activeViewId = prefs.activeViewId;
   const lastAppliedViewName = prefs.lastAppliedViewName;
   const viewSort = prefs.viewSort;
+  const viewSearch = prefs.viewSearch;
+  /** Views menu search query, persisted across reloads and sessions. */
+  const setViewSearch = (value: string) =>
+    setPrefs((prev) => ({ ...prev, viewSearch: value.slice(0, 120) }));
   const visibleViews = sortSavedViews(
     savedViews.filter((view) =>
       view.name.toLowerCase().includes(viewSearch.trim().toLowerCase()),
@@ -821,6 +827,12 @@ function PositionsPage() {
         // The menu's own effect moves focus into the search box once it renders.
         return;
       }
+      // Alt + F opens the Views menu with the search field focused.
+      if (event.altKey && !event.metaKey && !event.ctrlKey && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        focusViewSearchRef.current?.();
+        return;
+      }
       if (event.altKey && !event.metaKey && !event.ctrlKey && /^[1-9]$/.test(event.key)) {
         const index = Number(event.key) - 1;
         const view = savedViewsRef.current[index];
@@ -878,15 +890,56 @@ function PositionsPage() {
     requestAnimationFrame(() => viewSearchRef.current?.focus());
   };
 
-  // Opening the Views menu (by click or shortcut) puts the caret straight in the search box.
+  /** Focuses the Views menu search field and announces the current match count. */
+  const focusViewSearch = () => {
+    setViewsOpen(true);
+    requestAnimationFrame(() => {
+      viewSearchRef.current?.focus();
+      viewSearchRef.current?.select();
+      const matching = savedViewsRef.current.filter((view) =>
+        view.name.toLowerCase().includes(prefs.viewSearch.trim().toLowerCase()),
+      ).length;
+      setStatusMessage(
+        `Saved views search focused. ${matching} of ${savedViewsRef.current.length} view${savedViewsRef.current.length === 1 ? "" : "s"} match${matching === 1 ? "es" : ""}${prefs.viewSearch ? ` “${prefs.viewSearch}”` : ""}.`,
+      );
+    });
+  };
+  focusViewSearchRef.current = focusViewSearch;
+
+  // Opening the Views menu restores the last highlighted view, its scroll offset, the
+  // persisted search and ordering, and puts the caret straight in the search box.
   useEffect(() => {
-    if (!viewsOpen) return;
-    setViewHighlight(0);
-    setViewHighlightActive(false);
+    if (!viewsOpen) {
+      restoredViewsMenuRef.current = false;
+      return;
+    }
+    if (restoredViewsMenuRef.current) return;
+    restoredViewsMenuRef.current = true;
     setViewHelpOpen(false);
-    const frame = requestAnimationFrame(() => viewSearchRef.current?.focus());
+    const index = prefs.viewHighlightId
+      ? visibleViews.findIndex((v) => v.id === prefs.viewHighlightId)
+      : -1;
+    setViewHighlight(index >= 0 ? index : 0);
+    setViewHighlightActive(index >= 0);
+    const frame = requestAnimationFrame(() => {
+      viewSearchRef.current?.focus();
+      if (viewsListRef.current) viewsListRef.current.scrollTop = prefs.viewScrollTop;
+      const restored: string[] = [];
+      if (prefs.viewSearch) restored.push(`search “${prefs.viewSearch}”`);
+      restored.push(`ordering ${VIEW_SORT_LABELS[prefs.viewSort]}`);
+      if (index >= 0) restored.push(`highlighted view “${visibleViews[index]!.name}”`);
+      setStatusMessage(`Views menu restored: ${restored.join(", ")}.`);
+    });
     return () => cancelAnimationFrame(frame);
   }, [viewsOpen]);
+
+  // Remember which view was highlighted so reopening the menu returns to it.
+  useEffect(() => {
+    if (!viewsOpen) return;
+    const id = viewHighlightActive ? visibleViews[viewHighlight]?.id ?? null : null;
+    if (id === prefs.viewHighlightId) return;
+    setPrefs((prev) => ({ ...prev, viewHighlightId: id }));
+  }, [viewsOpen, viewHighlight, viewHighlightActive]);
 
 
   // If the remembered "last applied" view has disappeared, say so and forget it.
@@ -1682,6 +1735,12 @@ function PositionsPage() {
                     requestAnimationFrame(() => importInputRef.current?.click());
                     return;
                   }
+                  // Alt + F also focuses the search field from anywhere in the menu.
+                  if (event.altKey && (event.key === "f" || event.key === "F")) {
+                    event.preventDefault();
+                    focusViewSearch();
+                    return;
+                  }
                   // "/" jumps to the search box from anywhere in the menu.
                   if (event.key === "/" && event.target !== viewSearchRef.current) {
                     event.preventDefault();
@@ -1963,6 +2022,10 @@ function PositionsPage() {
                         <dd className="text-foreground">/</dd>
                       </div>
                       <div className="flex justify-between gap-2">
+                        <dt>Focus search (anywhere)</dt>
+                        <dd className="text-foreground">Alt + F</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
                         <dt>Clear search</dt>
                         <dd className="text-foreground">Ctrl/Cmd + Backspace</dd>
                       </div>
@@ -1990,7 +2053,18 @@ function PositionsPage() {
                     </p>
                   </div>
                 ) : (
-                  <ul className="max-h-64 list-none overflow-y-auto overscroll-contain">
+                  <ul
+                    ref={viewsListRef}
+                    className="max-h-64 list-none overflow-y-auto overscroll-contain"
+                    onScroll={(event) => {
+                      const top = event.currentTarget.scrollTop;
+                      setPrefs((prev) =>
+                        Math.abs(prev.viewScrollTop - top) < 8
+                          ? prev
+                          : { ...prev, viewScrollTop: top },
+                      );
+                    }}
+                  >
                     {visibleViews.map((view, viewIndex) => (
                       <li key={view.id} className="flex items-center gap-0.5 px-1">
                         <DropdownMenuItem
