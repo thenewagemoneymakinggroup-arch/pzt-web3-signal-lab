@@ -46,7 +46,16 @@ export type PositionsViewPrefs = {
   viewSort: ViewSort;
   /** Name of the most recently applied saved view, kept so it can be highlighted after a reload. */
   lastAppliedViewName: string | null;
+  /** Name of the most recently applied saved view, kept so it can be highlighted after a reload. */
+  lastAppliedViewName: string | null;
+  /** Search query typed into the Views menu; persisted across sessions. */
+  viewSearch: string;
+  /** Id of the saved view highlighted last time the Views menu was open. */
+  viewHighlightId: string | null;
+  /** Scroll offset of the Views menu results list. */
+  viewScrollTop: number;
 };
+
 
 
 const STORAGE_KEY = "pzt.positions.view";
