@@ -11,11 +11,15 @@ import {
   ChevronDown,
   ChevronUp,
   Columns3,
+  Copy,
   Download,
   Loader2,
+  Pencil,
+  RotateCcw,
   Rows3,
   Search,
   Trash2,
+
 } from "lucide-react";
 
 import { toast } from "sonner";
