@@ -98,7 +98,13 @@ export function parseSavedViews(value: unknown): SavedView[] {
       search: typeof item["search"] === "string" ? (item["search"] as string).slice(0, 120) : "",
       hiddenColumns: columnsOf(item["hiddenColumns"], DEFAULT_HIDDEN_COLUMNS),
       columnOrder: orderColumns(columnsOf(item["columnOrder"], COLUMN_IDS)),
+      pinned: item["pinned"] === true,
+      lastAppliedAt:
+        typeof item["lastAppliedAt"] === "number" && Number.isFinite(item["lastAppliedAt"])
+          ? (item["lastAppliedAt"] as number)
+          : null,
     }));
+
 }
 
 function parse(raw: string | null): PositionsViewPrefs {
