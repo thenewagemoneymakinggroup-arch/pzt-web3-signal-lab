@@ -2,7 +2,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, ArrowUpDown, Download, Loader2, Search } from "lucide-react";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Columns3,
+  Download,
+  Loader2,
+  Search,
+} from "lucide-react";
 import { toast } from "sonner";
 import { PageContainer } from "@/components/layout/AppShell";
 import {
@@ -30,6 +39,19 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  DEFAULT_HIDDEN_COLUMNS,
+  POSITION_COLUMNS,
+  type ColumnId,
+} from "@/lib/positions-columns";
 import {
   Select,
   SelectContent,
@@ -180,12 +202,29 @@ function PositionsPage() {
   const [exporting, setExporting] = useState(false);
   const [undoHint, setUndoHint] = useState("");
   const undoRef = useRef<(() => void) | null>(null);
+  const exportCsvRef = useRef<(() => Promise<void>) | null>(null);
   const restoredScrollRef = useRef(false);
+  const exportButtonRef = useRef<HTMLButtonElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [statusMessage, setStatusMessage] = useState("");
+  const [isDesktop, setIsDesktop] = useState(false);
   const detailsRef = useRef<HTMLDivElement>(null);
   const userSelectedRef = useRef(false);
 
   const setStatusFilter = (value: StatusFilter) =>
     setPrefs((prev) => ({ ...prev, statusFilter: value }));
+
+  const hiddenColumns = prefs.hiddenColumns;
+  const shows = (id: ColumnId) => !hiddenColumns.includes(id);
+  const toggleColumn = (id: ColumnId, visible: boolean) =>
+    setPrefs((prev) => ({
+      ...prev,
+      hiddenColumns: visible
+        ? prev.hiddenColumns.filter((c) => c !== id)
+        : [...prev.hiddenColumns.filter((c) => c !== id), id],
+    }));
+  const resetColumns = () =>
+    setPrefs((prev) => ({ ...prev, hiddenColumns: DEFAULT_HIDDEN_COLUMNS }));
 
   const applySort = (key: SortKey, dir: SortDir) => {
     setPrefs((prev) => ({ ...prev, sortKey: key, sortDir: dir }));
@@ -330,6 +369,14 @@ function PositionsPage() {
     if (!rows.some((row) => row.id === selectedId)) setSelectedId(null);
   }, [query.isSuccess, rows, selectedId]);
 
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const apply = () => setIsDesktop(mq.matches);
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, []);
+
   // Save the scroll offset (throttled to one frame) so a reload returns here.
   useEffect(() => {
     if (!hydrated) return;
@@ -368,9 +415,16 @@ function PositionsPage() {
   // Keyboard shortcut for the most recent Undo action (Cmd/Ctrl + Z).
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z") return;
+      if (!(event.metaKey || event.ctrlKey)) return;
       const target = event.target as HTMLElement | null;
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (event.key.toLowerCase() === "e") {
+        event.preventDefault();
+        exportButtonRef.current?.focus();
+        void exportCsvRef.current?.();
+        return;
+      }
+      if (event.key.toLowerCase() !== "z") return;
       const undo = undoRef.current;
       if (!undo) return;
       event.preventDefault();
@@ -384,7 +438,7 @@ function PositionsPage() {
 
   const registerUndo = (label: string, action: () => void) => {
     undoRef.current = action;
-    setUndoHint(`${label} Press Control or Command plus Z to undo.`);
+    setUndoHint(`${label} Undo is available. Press Control or Command plus Z to undo.`);
     window.setTimeout(() => {
       if (undoRef.current === action) undoRef.current = null;
     }, 15000);
@@ -438,9 +492,11 @@ function PositionsPage() {
     if (exporting) return;
     if (visible.length === 0) {
       toast.error("Nothing to export with the current filters.");
+      setStatusMessage("Nothing to export with the current filters.");
       return;
     }
     setExporting(true);
+    setStatusMessage(`Preparing CSV export of ${visible.length} positions.`);
     const pending = toast.loading(`Preparing CSV for ${visible.length} positions…`);
     try {
       // Yield a frame so the pending toast paints before the blob work.
@@ -453,6 +509,9 @@ function PositionsPage() {
         `Exported ${visible.length} position${visible.length === 1 ? "" : "s"} to CSV`,
         { id: pending },
       );
+      setStatusMessage(
+        `Export complete. ${visible.length} position${visible.length === 1 ? "" : "s"} downloaded as CSV.`,
+      );
     } catch (error) {
       toast.error(errorMessage(error, "Export failed"), {
         id: pending,
@@ -464,10 +523,17 @@ function PositionsPage() {
         duration: 10000,
         action: { label: "Retry", onClick: () => void exportCsv() },
       });
+      setStatusMessage(
+        `${errorMessage(error, "Export failed")} Retry is available on the Export CSV button.`,
+      );
+      // Return focus to Export CSV so retry is one keystroke away.
+      requestAnimationFrame(() => exportButtonRef.current?.focus());
     } finally {
       setExporting(false);
     }
   };
+
+  exportCsvRef.current = exportCsv;
 
   const sortHead = (key: SortKey) => {
     const column = SORT_COLUMNS.find((c) => c.key === key)!;
@@ -523,6 +589,9 @@ function PositionsPage() {
       <p aria-live="polite" className="sr-only">
         {undoHint}
       </p>
+      <p aria-live="assertive" role="status" className="sr-only">
+        {statusMessage}
+      </p>
 
       {selected ? (
         <div
@@ -577,8 +646,10 @@ function PositionsPage() {
               <Loader2 aria-hidden className="size-4 shrink-0 animate-spin text-gold" />
             ) : null}
             <Button
+              ref={exportButtonRef}
               size="sm"
               variant="outline"
+              title="Export CSV (Ctrl/Cmd + E)"
               disabled={exporting}
               aria-busy={exporting}
               onClick={() => void exportCsv()}
@@ -590,6 +661,34 @@ function PositionsPage() {
               )}
               {exporting ? "Exporting…" : "Export CSV"}
             </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline">
+                  <Columns3 aria-hidden className="size-4" />
+                  Columns
+                  <span className="sr-only">
+                    {" "}
+                    — choose which position fields are visible
+                  </span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuLabel>Visible fields</DropdownMenuLabel>
+                {POSITION_COLUMNS.map((column) => (
+                  <DropdownMenuCheckboxItem
+                    key={column.id}
+                    checked={shows(column.id)}
+                    onCheckedChange={(checked) => toggleColumn(column.id, checked === true)}
+                  >
+                    {column.label}
+                  </DropdownMenuCheckboxItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuCheckboxItem checked={false} onCheckedChange={() => resetColumns()}>
+                  Reset to defaults
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <PositionFormDialog />
           </div>
         </div>
