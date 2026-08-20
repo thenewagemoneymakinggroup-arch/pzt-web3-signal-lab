@@ -827,6 +827,12 @@ function PositionsPage() {
         // The menu's own effect moves focus into the search box once it renders.
         return;
       }
+      // Alt + Shift + R resets the Views menu preferences.
+      if (event.altKey && event.shiftKey && event.key.toLowerCase() === "r") {
+        event.preventDefault();
+        resetViewPrefsRef.current?.();
+        return;
+      }
       // Alt + F opens the Views menu with the search field focused.
       if (event.altKey && !event.metaKey && !event.ctrlKey && event.key.toLowerCase() === "f") {
         event.preventDefault();
@@ -889,6 +895,49 @@ function PositionsPage() {
     );
     requestAnimationFrame(() => viewSearchRef.current?.focus());
   };
+
+  /**
+   * Clears the persisted Views menu preferences: search query, list ordering,
+   * pinned views (and their ordering), last highlighted view, last applied name,
+   * and the menu scroll offset. Saved views themselves are kept, and undo is offered.
+   */
+  const resetViewPrefs = () => {
+    const snapshot = {
+      viewSearch: prefs.viewSearch,
+      viewSort: prefs.viewSort,
+      viewHighlightId: prefs.viewHighlightId,
+      viewScrollTop: prefs.viewScrollTop,
+      lastAppliedViewName: prefs.lastAppliedViewName,
+      savedViews: prefs.savedViews,
+    };
+    const pinned = prefs.savedViews.filter((v) => v.pinned).length;
+    setPrefs((prev) => ({
+      ...prev,
+      viewSearch: "",
+      viewSort: "manual",
+      viewHighlightId: null,
+      viewScrollTop: 0,
+      lastAppliedViewName: null,
+      savedViews: prev.savedViews.map((v) => ({ ...v, pinned: false })),
+    }));
+    setViewHighlight(0);
+    setViewHighlightActive(false);
+    if (viewsListRef.current) viewsListRef.current.scrollTop = 0;
+    const message = `Views preferences reset: search cleared, ordering set to ${VIEW_SORT_LABELS.manual}, ${pinned} pinned view${pinned === 1 ? "" : "s"} unpinned, and the last highlighted view forgotten. ${prefs.savedViews.length} saved view${prefs.savedViews.length === 1 ? "" : "s"} kept.`;
+    setStatusMessage(message);
+    undoRef.current = () => {
+      setPrefs((prev) => ({ ...prev, ...snapshot }));
+      setStatusMessage("Views preferences restored: search, ordering, pins, and highlight are back.");
+    };
+    setUndoHint("Undo reset of Views preferences");
+    toast.success("Views preferences reset", {
+      description: "Search, ordering, pins, and highlight cleared.",
+      action: { label: "Undo", onClick: () => undoRef.current?.() },
+    });
+    requestAnimationFrame(() => viewSearchRef.current?.focus());
+  };
+  const resetViewPrefsRef = useRef<(() => void) | null>(null);
+  resetViewPrefsRef.current = resetViewPrefs;
 
   /** Focuses the Views menu search field and announces the current match count. */
   const focusViewSearch = () => {
@@ -1628,6 +1677,14 @@ function PositionsPage() {
                 if (!open) {
                   cycleRef.current = null;
                   setCycleIndex(null);
+                  const kept = prefs.viewHighlightId
+                    ? savedViews.find((v) => v.id === prefs.viewHighlightId)
+                    : undefined;
+                  setStatusMessage(
+                    kept
+                      ? `Views menu closed. Focus returned to the Views button; “${kept.name}” stays highlighted for next time.`
+                      : "Views menu closed. Focus returned to the Views button.",
+                  );
                   requestAnimationFrame(() => viewsTriggerRef.current?.focus());
                 }
               }}
@@ -1733,6 +1790,12 @@ function PositionsPage() {
                       "Choose a saved views JSON file to import. Nothing changes until you confirm the import.",
                     );
                     requestAnimationFrame(() => importInputRef.current?.click());
+                    return;
+                  }
+                  // Alt + Shift + R resets the Views menu preferences from inside the menu.
+                  if (event.altKey && event.shiftKey && (event.key === "r" || event.key === "R")) {
+                    event.preventDefault();
+                    resetViewPrefs();
                     return;
                   }
                   // Alt + F also focuses the search field from anywhere in the menu.
@@ -2022,6 +2085,10 @@ function PositionsPage() {
                         <dd className="text-foreground">/</dd>
                       </div>
                       <div className="flex justify-between gap-2">
+                        <dt>Reset Views preferences</dt>
+                        <dd className="text-foreground">Alt + Shift + R</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
                         <dt>Focus search (anywhere)</dt>
                         <dd className="text-foreground">Alt + F</dd>
                       </div>
@@ -2177,6 +2244,18 @@ function PositionsPage() {
                   <FileDown aria-hidden className="size-4" />
                   Import views…
                   <span className="text-support ml-auto text-muted-foreground">Alt + I</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  aria-label="Reset Views preferences: clears the saved search, ordering, pinned views, and last highlighted view. Shortcut: Alt plus Shift plus R."
+                  title="Reset Views preferences (Alt + Shift + R)"
+                  onSelect={(event) => {
+                    event.preventDefault();
+                    resetViewPrefs();
+                  }}
+                >
+                  <RotateCcw aria-hidden className="size-4" />
+                  Reset Views preferences
+                  <span className="text-support ml-auto text-muted-foreground">Alt + Shift + R</span>
                 </DropdownMenuItem>
                 <p
                   className={`text-support mx-2 mb-1 rounded-md border border-dashed px-2 py-2 text-center ${
@@ -2574,9 +2653,13 @@ function PositionsPage() {
           const view = savedViews.find((v) => v.id === pendingDeleteViewId);
           setPendingDeleteViewId(null);
           if (view) {
+            // Reopen the menu with the originating row highlighted again.
+            setPrefs((prev) => ({ ...prev, viewHighlightId: view.id }));
             setStatusMessage(
-              `Deletion cancelled. Saved view “${view.name}” was kept. Focus returned to the Views button.`,
+              `Deletion cancelled. Saved view “${view.name}” was kept and is highlighted again in the Views menu.`,
             );
+            requestAnimationFrame(() => setViewsOpen(true));
+            return;
           }
           requestAnimationFrame(() => viewsTriggerRef.current?.focus());
         }}
