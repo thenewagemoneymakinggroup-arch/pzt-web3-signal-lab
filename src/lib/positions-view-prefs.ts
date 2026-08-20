@@ -11,6 +11,8 @@ export type SortKey = "status" | "market" | "size" | "created_at" | "pnl";
 export type SortDir = "asc" | "desc";
 export type StatusFilter = "all" | "open" | "closed";
 export type Density = "comfortable" | "compact";
+/** Ordering applied to the saved views list inside the Views menu. */
+export type ViewSort = "manual" | "name" | "recent";
 
 /** A named snapshot of filters, sort order, and visible columns. */
 export type SavedView = {
@@ -22,6 +24,10 @@ export type SavedView = {
   search: string;
   hiddenColumns: ColumnId[];
   columnOrder: ColumnId[];
+  /** Pinned (favourite) views are always listed first in the Views menu. */
+  pinned: boolean;
+  /** Epoch ms of the last time this view was applied, used by the "last applied" ordering. */
+  lastAppliedAt: number | null;
 };
 
 export type PositionsViewPrefs = {
@@ -36,9 +42,12 @@ export type PositionsViewPrefs = {
   density: Density;
   savedViews: SavedView[];
   activeViewId: string | null;
+  /** Ordering of the saved views list (pinned views stay on top regardless). */
+  viewSort: ViewSort;
   /** Name of the most recently applied saved view, kept so it can be highlighted after a reload. */
   lastAppliedViewName: string | null;
 };
+
 
 const STORAGE_KEY = "pzt.positions.view";
 
