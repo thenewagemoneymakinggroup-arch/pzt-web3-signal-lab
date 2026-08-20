@@ -1566,7 +1566,7 @@ function PositionsPage() {
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="mt-1 h-8 w-full justify-start"
+                      className="mt-1 min-h-11 w-full justify-start sm:min-h-9"
                       title="Clear search (Ctrl/Cmd + Backspace)"
                       aria-label="Clear saved views search. Shortcut: Control or Command plus Backspace."
                       onClick={clearViewSearch}
@@ -1583,73 +1583,153 @@ function PositionsPage() {
                   >
                     {savedViews.length === 0
                       ? "No saved views yet."
-                      : `${visibleViews.length} of ${savedViews.length} saved view${savedViews.length === 1 ? "" : "s"} match${visibleViews.length === 1 ? "es" : ""}.`}
+                      : visibleViews.length === 0
+                        ? `No saved views match “${viewSearch}”. Apply is unavailable until a view is highlighted.`
+                        : `${visibleViews.length} of ${savedViews.length} saved view${savedViews.length === 1 ? "" : "s"} match${visibleViews.length === 1 ? "es" : ""}.${viewHighlightActive ? "" : " Use the arrow keys to highlight one before pressing Enter."}`}
                   </p>
                   {lastAppliedViewName ? (
-                    <p className="text-support mt-1 text-muted-foreground">
+                    <p className="text-support mt-1 truncate text-muted-foreground">
                       Last applied: {lastAppliedViewName}
                     </p>
+                  ) : null}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="mt-1 min-h-11 w-full justify-start sm:min-h-9"
+                    aria-expanded={viewHelpOpen}
+                    aria-controls="views-shortcuts-help"
+                    aria-label={`${viewHelpOpen ? "Hide" : "Show"} keyboard shortcuts for the Views menu`}
+                    onClick={() => {
+                      setViewHelpOpen((open) => !open);
+                      setStatusMessage(
+                        viewHelpOpen
+                          ? "Keyboard shortcuts help hidden."
+                          : "Keyboard shortcuts help shown.",
+                      );
+                    }}
+                  >
+                    <HelpCircle aria-hidden className="size-4" />
+                    Keyboard shortcuts
+                    {viewHelpOpen ? (
+                      <ChevronUp aria-hidden className="ml-auto size-4" />
+                    ) : (
+                      <ChevronDown aria-hidden className="ml-auto size-4" />
+                    )}
+                  </Button>
+                  {viewHelpOpen ? (
+                    <dl
+                      id="views-shortcuts-help"
+                      className="text-support mt-1 space-y-1 rounded-md border border-border/60 p-2 text-muted-foreground motion-safe:transition-colors"
+                    >
+                      <div className="flex justify-between gap-2">
+                        <dt>Navigate results</dt>
+                        <dd className="text-foreground">Up / Down</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt>First / last result</dt>
+                        <dd className="text-foreground">Home / End</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt>Apply highlighted</dt>
+                        <dd className="text-foreground">Enter</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt>Apply view 1–9</dt>
+                        <dd className="text-foreground">Alt + 1–9</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt>Focus search</dt>
+                        <dd className="text-foreground">/</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt>Clear search</dt>
+                        <dd className="text-foreground">Ctrl/Cmd + Backspace</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt>Close menu</dt>
+                        <dd className="text-foreground">Escape</dd>
+                      </div>
+                    </dl>
                   ) : null}
                 </div>
                 {savedViews.length === 0 ? (
                   <p className="text-support px-2 py-1.5 text-muted-foreground">
-                    No saved views yet.
+                    No saved views yet. Use “Save current view…” below to create one.
                   </p>
                 ) : visibleViews.length === 0 ? (
-                  <p role="status" className="text-support px-2 py-1.5 text-muted-foreground">
-                    No views match “{viewSearch}”.
-                  </p>
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="text-support space-y-1 px-2 py-3 text-muted-foreground"
+                  >
+                    <p className="text-foreground font-medium">No views match “{viewSearch}”.</p>
+                    <p>
+                      Try a shorter search, or clear it with Ctrl/Cmd + Backspace. Enter cannot
+                      apply a view until one is highlighted.
+                    </p>
+                  </div>
                 ) : (
-                  visibleViews.map((view, viewIndex) => (
-                    <div key={view.id} className="flex items-center gap-1 px-1">
-                      <DropdownMenuItem
-                        id={`view-option-${view.id}`}
-                        className={cn(
-                          "min-w-0 flex-1",
-                          view.name === lastAppliedViewName &&
-                            "text-primary ring-1 ring-inset ring-primary/50",
-                          viewIndex === viewHighlight && "bg-accent text-accent-foreground",
-                          activeViewId === view.id && "border-l-2 border-primary pl-2 font-medium",
-                        )}
-                        aria-selected={viewIndex === viewHighlight}
-                        aria-label={`Apply saved view ${view.name}${viewIndex < 9 ? `. Shortcut Alt plus ${viewIndex + 1}` : ""}${view.name === lastAppliedViewName ? ". Last applied view" : ""}${cycleIndex === viewIndex ? ". Currently focused by keyboard cycle" : ""}`}
-                        aria-current={activeViewId === view.id ? "true" : undefined}
-                        onSelect={() => applyView(view.id)}
-
-                      >
-                        <span className="truncate">{view.name}</span>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="min-h-9 min-w-9 shrink-0 justify-center"
-                        aria-label={`Rename saved view ${view.name}`}
-                        onSelect={() => startRenameView(view.id)}
-                      >
-                        <Pencil aria-hidden className="size-4" />
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="min-h-9 min-w-9 shrink-0 justify-center"
-                        aria-label={`Duplicate saved view ${view.name}`}
-                        onSelect={(event) => {
-                          event.preventDefault();
-                          duplicateView(view.id);
-                        }}
-                      >
-                        <Copy aria-hidden className="size-4" />
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="min-h-9 min-w-9 shrink-0 justify-center"
-                        aria-label={`Delete saved view ${view.name}`}
-                        onSelect={(event) => {
-                          event.preventDefault();
-                          deleteView(view.id);
-                        }}
-                      >
-                        <Trash2 aria-hidden className="size-4" />
-                      </DropdownMenuItem>
-                    </div>
-                  ))
+                  <ul className="max-h-64 list-none overflow-y-auto overscroll-contain">
+                    {visibleViews.map((view, viewIndex) => (
+                      <li key={view.id} className="flex items-center gap-0.5 px-1">
+                        <DropdownMenuItem
+                          id={`view-option-${view.id}`}
+                          className={cn(
+                            "min-h-11 min-w-0 flex-1 sm:min-h-9",
+                            "motion-safe:transition-colors motion-reduce:transition-none",
+                            view.name === lastAppliedViewName &&
+                              "text-primary ring-1 ring-inset ring-primary/50",
+                            viewHighlightActive &&
+                              viewIndex === viewHighlight &&
+                              "bg-accent text-accent-foreground",
+                            activeViewId === view.id &&
+                              "border-l-2 border-primary pl-2 font-medium",
+                          )}
+                          aria-selected={viewHighlightActive && viewIndex === viewHighlight}
+                          aria-label={`Apply saved view ${view.name}${viewIndex < 9 ? `. Shortcut Alt plus ${viewIndex + 1}` : ""}${view.name === lastAppliedViewName ? ". Last applied view" : ""}${cycleIndex === viewIndex ? ". Currently focused by keyboard cycle" : ""}`}
+                          aria-current={activeViewId === view.id ? "true" : undefined}
+                          onSelect={() => applyView(view.id)}
+                        >
+                          <span className="truncate">{view.name}</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="min-h-11 min-w-11 shrink-0 justify-center sm:min-h-9 sm:min-w-9"
+                          aria-label={`Rename saved view ${view.name}`}
+                          onSelect={() => startRenameView(view.id)}
+                        >
+                          <Pencil aria-hidden className="size-4" />
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="min-h-11 min-w-11 shrink-0 justify-center sm:min-h-9 sm:min-w-9"
+                          aria-label={`Duplicate saved view ${view.name}`}
+                          onSelect={(event) => {
+                            event.preventDefault();
+                            duplicateView(view.id);
+                          }}
+                        >
+                          <Copy aria-hidden className="size-4" />
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="min-h-11 min-w-11 shrink-0 justify-center sm:min-h-9 sm:min-w-9"
+                          aria-label={`Delete saved view ${view.name}. Opens a confirmation dialog.`}
+                          onSelect={(event) => {
+                            event.preventDefault();
+                            setViewsOpen(false);
+                            setPendingDeleteViewId(view.id);
+                            setStatusMessage(
+                              `Confirm deletion of saved view “${view.name}”, or cancel to keep it.`,
+                            );
+                          }}
+                        >
+                          <Trash2 aria-hidden className="size-4" />
+                        </DropdownMenuItem>
+                      </li>
+                    ))}
+                  </ul>
                 )}
                 <DropdownMenuSeparator />
+
                 <DropdownMenuItem
                   aria-label="Save current view"
                   onSelect={() => {
