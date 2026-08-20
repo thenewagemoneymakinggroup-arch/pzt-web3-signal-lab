@@ -250,43 +250,95 @@ function PositionsPage() {
         ? prev.hiddenColumns.filter((c) => c !== id)
         : [...prev.hiddenColumns.filter((c) => c !== id), id],
     }));
-  const resetColumns = () =>
+  const resetColumns = () => {
     setPrefs((prev) => ({
       ...prev,
       hiddenColumns: DEFAULT_HIDDEN_COLUMNS,
       columnOrder: orderColumns([]),
       activeViewId: null,
     }));
+    setStatusMessage("Columns reset to defaults. Visible fields and order changed.");
+  };
+
+  /** Restores every layout preference: filters, search, sort, columns, order, and density. */
+  const resetLayout = () => {
+    setPrefs((prev) => ({
+      ...prev,
+      sortKey: DEFAULT_PREFS.sortKey,
+      sortDir: DEFAULT_PREFS.sortDir,
+      statusFilter: DEFAULT_PREFS.statusFilter,
+      search: DEFAULT_PREFS.search,
+      hiddenColumns: DEFAULT_HIDDEN_COLUMNS,
+      columnOrder: orderColumns([]),
+      density: DEFAULT_PREFS.density,
+      activeViewId: null,
+    }));
+    setStatusMessage(
+      "Table reset to defaults. Filters, sort order, visible columns, column order, and row density restored.",
+    );
+    toast.success("Table layout reset to defaults");
+  };
 
   const columnOrder = orderColumns(prefs.columnOrder);
-  const nudgeColumn = (id: ColumnId, delta: -1 | 1) =>
+  const nudgeColumn = (id: ColumnId, delta: -1 | 1) => {
+    columnFocusRef.current = id;
     setPrefs((prev) => ({
       ...prev,
       columnOrder: moveColumn(orderColumns(prev.columnOrder), id, delta),
       activeViewId: null,
     }));
+    const next = moveColumn(columnOrder, id, delta);
+    setStatusMessage(
+      `${labelOf(id)} column moved to position ${next.indexOf(id) + 1} of ${next.length}.`,
+    );
+  };
 
   const density = prefs.density;
-  const setDensity = (value: Density) => setPrefs((prev) => ({ ...prev, density: value }));
+  const setDensity = (value: Density) => {
+    setPrefs((prev) => ({ ...prev, density: value }));
+    setStatusMessage(`Row density set to ${value === "compact" ? "compact" : "comfortable"}.`);
+  };
   const cellPad = density === "compact" ? "py-1.5" : "py-3";
 
   const savedViews = prefs.savedViews;
   const activeViewId = prefs.activeViewId;
 
+  const snapshotOfCurrent = () => ({
+    sortKey: prefs.sortKey,
+    sortDir: prefs.sortDir,
+    statusFilter: prefs.statusFilter,
+    search: prefs.search,
+    hiddenColumns: prefs.hiddenColumns,
+    columnOrder: orderColumns(prefs.columnOrder),
+  });
+
+  const uniqueName = (name: string, views: SavedView[]) => {
+    let candidate = name;
+    let n = 2;
+    while (views.some((v) => v.name === candidate)) candidate = `${name} (${n++})`.slice(0, 60);
+    return candidate;
+  };
+
   const saveCurrentView = () => {
     const name = viewName.trim().slice(0, 60);
     if (!name) return;
+
+    if (renamingViewId) {
+      const target = savedViews.find((v) => v.id === renamingViewId);
+      setPrefs((prev) => ({
+        ...prev,
+        savedViews: prev.savedViews.map((v) => (v.id === renamingViewId ? { ...v, name } : v)),
+      }));
+      setSavingView(false);
+      setRenamingViewId(null);
+      setViewName("");
+      setStatusMessage(`View “${target?.name ?? name}” renamed to “${name}”.`);
+      toast.success(`Renamed view to “${name}”`);
+      return;
+    }
+
     const id = `view-${Date.now().toString(36)}`;
-    const view: SavedView = {
-      id,
-      name,
-      sortKey: prefs.sortKey,
-      sortDir: prefs.sortDir,
-      statusFilter: prefs.statusFilter,
-      search: prefs.search,
-      hiddenColumns: prefs.hiddenColumns,
-      columnOrder: orderColumns(prefs.columnOrder),
-    };
+    const view: SavedView = { id, name, ...snapshotOfCurrent() };
     setPrefs((prev) => ({
       ...prev,
       savedViews: [...prev.savedViews.filter((v) => v.name !== name), view].slice(-25),
@@ -296,6 +348,24 @@ function PositionsPage() {
     setViewName("");
     setStatusMessage(`View “${name}” saved.`);
     toast.success(`Saved view “${name}”`);
+  };
+
+  const startRenameView = (id: string) => {
+    const view = savedViews.find((v) => v.id === id);
+    if (!view) return;
+    setRenamingViewId(id);
+    setViewName(view.name);
+    setSavingView(true);
+  };
+
+  const duplicateView = (id: string) => {
+    const view = savedViews.find((v) => v.id === id);
+    if (!view) return;
+    const name = uniqueName(`${view.name} copy`.slice(0, 60), savedViews);
+    const copy: SavedView = { ...view, id: `view-${Date.now().toString(36)}`, name };
+    setPrefs((prev) => ({ ...prev, savedViews: [...prev.savedViews, copy].slice(-25) }));
+    setStatusMessage(`View “${view.name}” duplicated as “${name}”.`);
+    toast.success(`Duplicated as “${name}”`);
   };
 
   const applyView = (id: string) => {
@@ -311,18 +381,29 @@ function PositionsPage() {
       columnOrder: orderColumns(view.columnOrder),
       activeViewId: view.id,
     }));
-    setStatusMessage(`View “${view.name}” applied.`);
+    const visible = orderColumns(view.columnOrder).filter(
+      (c) => !view.hiddenColumns.includes(c),
+    ).length;
+    setStatusMessage(
+      `View “${view.name}” applied. Filters, sort order, and visible columns changed — ${visible} columns shown.`,
+    );
   };
 
   const deleteView = (id: string) => {
     const view = savedViews.find((v) => v.id === id);
+    const wasActive = activeViewId === id;
     setPrefs((prev) => ({
       ...prev,
       savedViews: prev.savedViews.filter((v) => v.id !== id),
       activeViewId: prev.activeViewId === id ? null : prev.activeViewId,
     }));
-    if (view) setStatusMessage(`View “${view.name}” deleted.`);
+    if (view)
+      setStatusMessage(
+        `View “${view.name}” deleted.${wasActive ? " Filters and visible columns are no longer bound to a saved view." : ""}`,
+      );
   };
+
+
 
 
   const applySort = (key: SortKey, dir: SortDir) => {
