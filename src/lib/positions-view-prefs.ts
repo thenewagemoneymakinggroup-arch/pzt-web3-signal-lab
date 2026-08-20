@@ -126,6 +126,9 @@ function parse(raw: string | null): PositionsViewPrefs {
       density: value.density === "compact" ? "compact" : "comfortable",
       savedViews: parseSavedViews(value.savedViews),
       activeViewId: typeof value.activeViewId === "string" ? value.activeViewId : null,
+      viewSort:
+        value.viewSort === "name" || value.viewSort === "recent" ? value.viewSort : "manual",
+
       lastAppliedViewName:
         typeof value.lastAppliedViewName === "string"
           ? value.lastAppliedViewName.slice(0, 60)
