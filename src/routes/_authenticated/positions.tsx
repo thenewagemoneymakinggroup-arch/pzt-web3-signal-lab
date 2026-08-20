@@ -112,6 +112,7 @@ import {
   usePositionsViewPrefs,
 
   type Density,
+  type PositionsViewPrefs,
   type SavedView,
   type SortDir,
   type SortKey,
@@ -382,6 +383,9 @@ function PositionsPage() {
 
   const savedViews = prefs.savedViews;
   const activeViewId = prefs.activeViewId;
+  const visibleViews = savedViews.filter((view) =>
+    view.name.toLowerCase().includes(viewSearch.trim().toLowerCase()),
+  );
 
   const snapshotOfCurrent = () => ({
     sortKey: prefs.sortKey,
@@ -1241,6 +1245,15 @@ function PositionsPage() {
       <p aria-live="assertive" role="status" className="sr-only">
         {statusMessage}
       </p>
+      {viewsError ? (
+        <p
+          role="alert"
+          aria-live="assertive"
+          className="text-support rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-destructive-foreground"
+        >
+          {viewsError}
+        </p>
+      ) : null}
 
       {selected ? (
         <div
@@ -1325,16 +1338,47 @@ function PositionsPage() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-72">
                 <DropdownMenuLabel>Saved views</DropdownMenuLabel>
+                <div className="px-2 pb-2">
+                  <Label htmlFor="view-filter" className="sr-only">
+                    Search saved views by name
+                  </Label>
+                  <Input
+                    id="view-filter"
+                    type="search"
+                    autoFocus
+                    className="h-9"
+                    placeholder="Find a view…"
+                    aria-label="Search saved views by name"
+                    value={viewSearch}
+                    onChange={(event) => setViewSearch(event.target.value)}
+                    onKeyDown={(event) => {
+                      // Let the field own typing; Radix menu typeahead would swallow it.
+                      if (event.key !== "Escape" && event.key !== "Tab") event.stopPropagation();
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        const first = visibleViews[0];
+                        if (first) {
+                          setViewsOpen(false);
+                          applyView(first.id);
+                        }
+                      }
+                    }}
+                  />
+                </div>
                 {savedViews.length === 0 ? (
                   <p className="text-support px-2 py-1.5 text-muted-foreground">
                     No saved views yet.
                   </p>
+                ) : visibleViews.length === 0 ? (
+                  <p role="status" className="text-support px-2 py-1.5 text-muted-foreground">
+                    No views match “{viewSearch}”.
+                  </p>
                 ) : (
-                  savedViews.map((view, viewIndex) => (
+                  visibleViews.map((view, viewIndex) => (
                     <div key={view.id} className="flex items-center gap-1 px-1">
                       <DropdownMenuItem
                         className="min-w-0 flex-1"
-                        aria-label={`Apply saved view ${view.name}${viewIndex < 9 ? `. Shortcut Alt plus ${viewIndex + 1}` : ""}`}
+                        aria-label={`Apply saved view ${view.name}${viewIndex < 9 ? `. Shortcut Alt plus ${viewIndex + 1}` : ""}${cycleIndex === viewIndex ? ". Currently focused by keyboard cycle" : ""}`}
                         aria-current={activeViewId === view.id ? "true" : undefined}
                         onSelect={() => applyView(view.id)}
 
@@ -1411,7 +1455,7 @@ function PositionsPage() {
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 event.target.value = "";
-                if (file) void importViews(file);
+                if (file) void stageImport(file);
               }}
             />
             <DropdownMenu>
@@ -1710,6 +1754,47 @@ function PositionsPage() {
               </AlertDialogFooter>
             </>
           ) : null}
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={pendingImport !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingImport(null);
+            setStatusMessage("Saved views import cancelled. Nothing changed.");
+            requestAnimationFrame(() => viewsTriggerRef.current?.focus());
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Import saved views?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingImport
+                ? `“${pendingImport.fileName}” contains ${pendingImport.views.length} valid view${pendingImport.views.length === 1 ? "" : "s"}: ${pendingImport.added} will be added and ${pendingImport.replaced} existing view${pendingImport.replaced === 1 ? "" : "s"} with the same name will be replaced.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {pendingImport && pendingImport.problems.length > 0 ? (
+            <div className="text-support rounded-md border border-border bg-muted/40 p-3">
+              <p className="font-medium">
+                {pendingImport.problems.length} entr
+                {pendingImport.problems.length === 1 ? "y" : "ies"} will be skipped:
+              </p>
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
+                {pendingImport.problems.slice(0, 6).map((problem) => (
+                  <li key={`${problem.entry}-${problem.detail}`}>
+                    {problem.entry} — {problem.detail}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmImport}>Import views</AlertDialogAction>
+          </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
