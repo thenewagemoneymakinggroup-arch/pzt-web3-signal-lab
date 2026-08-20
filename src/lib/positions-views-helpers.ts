@@ -1,4 +1,4 @@
-import type { SavedView } from "@/lib/positions-view-prefs";
+import type { SavedView, ViewSort } from "@/lib/positions-view-prefs";
 
 /**
  * Decides whether an aria-live message should be announced. Identical text
@@ -82,4 +82,41 @@ export function focusTrapNext(count: number, current: number, shift: boolean): n
   if (count <= 0) return -1;
   const from = current < 0 ? (shift ? 0 : -1) : current;
   return (from + (shift ? -1 : 1) + count) % count;
+}
+
+/**
+ * Orders saved views for the Views menu. Pinned (favourite) views always come
+ * first; within each group the chosen ordering applies ("manual" keeps the
+ * stored order, "name" is A→Z, "recent" is most recently applied first).
+ */
+export function sortSavedViews<T extends SavedView>(views: T[], sort: ViewSort): T[] {
+  const rank = (v: SavedView) => (v.pinned ? 0 : 1);
+  return [...views].sort((a, b) => {
+    if (rank(a) !== rank(b)) return rank(a) - rank(b);
+    if (sort === "name") return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+    if (sort === "recent") return (b.lastAppliedAt ?? 0) - (a.lastAppliedAt ?? 0);
+    return 0;
+  });
+}
+
+export const VIEW_SORT_LABELS: Record<ViewSort, string> = {
+  manual: "Saved order",
+  name: "Name (A–Z)",
+  recent: "Last applied",
+};
+
+/** Short, screen-reader friendly metadata summary for the highlighted saved view. */
+export function describeSavedView(view: SavedView): string {
+  const columns = view.columnOrder.filter((c) => !view.hiddenColumns.includes(c)).length;
+  const parts = [
+    `${view.statusFilter === "all" ? "All positions" : `${view.statusFilter} positions`}`,
+    `sorted by ${view.sortKey === "created_at" ? "open date" : view.sortKey} ${view.sortDir === "asc" ? "ascending" : "descending"}`,
+    `${columns} column${columns === 1 ? "" : "s"} shown`,
+    view.search ? `search “${view.search}”` : "no search filter",
+    view.pinned ? "pinned" : "not pinned",
+    view.lastAppliedAt
+      ? `last applied ${new Date(view.lastAppliedAt).toLocaleString()}`
+      : "never applied",
+  ];
+  return parts.join(" · ");
 }

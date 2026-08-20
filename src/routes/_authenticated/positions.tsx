@@ -487,7 +487,13 @@ function PositionsPage() {
 
 
     const id = `view-${Date.now().toString(36)}`;
-    const view: SavedView = { id, name, ...snapshotOfCurrent() };
+    const view: SavedView = {
+      id,
+      name,
+      ...snapshotOfCurrent(),
+      pinned: false,
+      lastAppliedAt: null,
+    };
     setPrefs((prev) => ({
       ...prev,
       savedViews: [...prev.savedViews.filter((v) => v.name !== name), view].slice(-25),
