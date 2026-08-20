@@ -1432,7 +1432,8 @@ function PositionsPage() {
               <DropdownMenuContent
                 ref={viewsContentRef}
                 align="end"
-                className="w-72"
+                className="max-h-[min(80vh,32rem)] w-[min(18rem,calc(100vw-2rem))] overflow-y-auto sm:w-72"
+
                 onEscapeKeyDown={(event) => {
                   event.preventDefault();
                   cancelPendingView();
