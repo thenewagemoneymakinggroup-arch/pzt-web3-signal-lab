@@ -389,12 +389,17 @@ function PositionsPage() {
                           </TableCell>
                           <TableCell>{row.chain}</TableCell>
                           <TableCell className="capitalize">{row.side}</TableCell>
-                          <TableCell>{row.size}</TableCell>
+                          <TableCell className="text-right">{row.size}</TableCell>
                           <TableCell>{money(row.entry_price)}</TableCell>
                           <TableCell>
                             {row.current_price == null ? "—" : money(row.current_price)}
                           </TableCell>
-                          <TableCell>{value == null ? "—" : money(value)}</TableCell>
+                          <TableCell className="text-right">
+                            {value == null ? "—" : money(value)}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            {shortDate(row.created_at)}
+                          </TableCell>
                           <TableCell>
                             <Badge variant={row.status === "open" ? "default" : "secondary"}>
                               {row.status}
