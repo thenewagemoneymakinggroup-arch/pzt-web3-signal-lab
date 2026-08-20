@@ -260,6 +260,7 @@ function PositionsPage() {
   const applyViewRef = useRef<((id: string) => void) | null>(null);
   const savedViewsRef = useRef<SavedView[]>([]);
   const [viewSearch, setViewSearch] = useState("");
+  const viewSearchRef = useRef<HTMLInputElement>(null);
   const [viewsError, setViewsError] = useState("");
   const [cycleIndex, setCycleIndex] = useState<number | null>(null);
   const cycleRef = useRef<number | null>(null);
@@ -503,6 +504,7 @@ function PositionsPage() {
       hiddenColumns: prefs.hiddenColumns,
       columnOrder: orderColumns(prefs.columnOrder),
       activeViewId: prefs.activeViewId,
+      lastAppliedViewName: prefs.lastAppliedViewName,
     };
     setPrefs((prev) => ({
       ...prev,
@@ -513,6 +515,7 @@ function PositionsPage() {
       hiddenColumns: view.hiddenColumns,
       columnOrder: orderColumns(view.columnOrder),
       activeViewId: view.id,
+      lastAppliedViewName: view.name,
     }));
     const visible = orderColumns(view.columnOrder).filter(
       (c) => !view.hiddenColumns.includes(c),
@@ -608,6 +611,22 @@ function PositionsPage() {
     );
   };
 
+  /** Cancels a pending Alt+number view apply, closes the Views menu, and restores focus. */
+  const cancelPendingView = (announce = true) => {
+    const hadPending = cycleRef.current !== null;
+    cycleRef.current = null;
+    setCycleIndex(null);
+    setViewsOpen(false);
+    requestAnimationFrame(() => viewsTriggerRef.current?.focus());
+    if (announce) {
+      setStatusMessage(
+        hadPending
+          ? "Pending saved view cancelled. Views menu closed and focus returned to the Views button."
+          : "Views menu closed. Focus returned to the Views button.",
+      );
+    }
+  };
+
   applyViewRef.current = applyView;
   savedViewsRef.current = savedViews;
 
@@ -620,6 +639,7 @@ function PositionsPage() {
         event.preventDefault();
         setViewsOpen(true);
         requestAnimationFrame(() => viewsTriggerRef.current?.focus());
+        // The menu's own effect moves focus into the search box once it renders.
         return;
       }
       if (event.altKey && !event.metaKey && !event.ctrlKey && /^[1-9]$/.test(event.key)) {
@@ -655,6 +675,13 @@ function PositionsPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+
+  // Opening the Views menu (by click or shortcut) puts the caret straight in the search box.
+  useEffect(() => {
+    if (!viewsOpen) return;
+    const frame = requestAnimationFrame(() => viewSearchRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [viewsOpen]);
 
   const applySort = (key: SortKey, dir: SortDir) => {
     setPrefs((prev) => ({ ...prev, sortKey: key, sortDir: dir, activeViewId: null }));
