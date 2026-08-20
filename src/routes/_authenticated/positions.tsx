@@ -1534,6 +1534,21 @@ function PositionsPage() {
                     startRenameView(highlighted.id);
                     return;
                   }
+                  // Alt + E exports saved views without leaving the menu.
+                  if (event.altKey && (event.key === "e" || event.key === "E")) {
+                    event.preventDefault();
+                    exportViews();
+                    return;
+                  }
+                  // Alt + I opens the file picker to import saved views.
+                  if (event.altKey && (event.key === "i" || event.key === "I")) {
+                    event.preventDefault();
+                    setStatusMessage(
+                      "Choose a saved views JSON file to import. Nothing changes until you confirm the import.",
+                    );
+                    requestAnimationFrame(() => importInputRef.current?.click());
+                    return;
+                  }
                   // "/" jumps to the search box from anywhere in the menu.
                   if (event.key === "/" && event.target !== viewSearchRef.current) {
                     event.preventDefault();
