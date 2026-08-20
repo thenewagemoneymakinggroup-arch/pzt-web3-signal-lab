@@ -270,6 +270,16 @@ function PositionsPage() {
 
   /** Restores every layout preference: filters, search, sort, columns, order, and density. */
   const resetLayout = () => {
+    const snapshot = {
+      sortKey: prefs.sortKey,
+      sortDir: prefs.sortDir,
+      statusFilter: prefs.statusFilter,
+      search: prefs.search,
+      hiddenColumns: prefs.hiddenColumns,
+      columnOrder: orderColumns(prefs.columnOrder),
+      density: prefs.density,
+      activeViewId: prefs.activeViewId,
+    };
     setPrefs((prev) => ({
       ...prev,
       sortKey: DEFAULT_PREFS.sortKey,
@@ -281,11 +291,27 @@ function PositionsPage() {
       density: DEFAULT_PREFS.density,
       activeViewId: null,
     }));
+    const restore = () => {
+      setPrefs((prev) => ({ ...prev, ...snapshot }));
+      setStatusMessage("Layout reset undone. Your previous filters, columns, and density are back.");
+      toast.success("Layout reset undone");
+    };
     setStatusMessage(
-      "Table reset to defaults. Filters, sort order, visible columns, column order, and row density restored.",
+      "Table reset to defaults. Filters, sort order, visible columns, column order, and row density restored. Undo is available.",
     );
-    toast.success("Table layout reset to defaults");
+    registerUndo("Table layout reset to defaults.", restore);
+    toast.success("Table layout reset to defaults", {
+      description: "Press Control or Command plus Z to undo.",
+      action: {
+        label: "Undo",
+        onClick: () => {
+          undoRef.current = null;
+          restore();
+        },
+      },
+    });
   };
+
 
   const columnOrder = orderColumns(prefs.columnOrder);
   const nudgeColumn = (id: ColumnId, delta: -1 | 1) => {
