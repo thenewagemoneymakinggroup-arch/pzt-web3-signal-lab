@@ -117,10 +117,13 @@ import {
   type ImportRekey,
 } from "@/lib/positions-views-io";
 import {
+  describeSavedView,
   focusTrapNext,
   nextHighlight,
   shouldAnnounce,
+  sortSavedViews,
   validateViewName,
+  VIEW_SORT_LABELS,
 } from "@/lib/positions-views-helpers";
 import {
   DEFAULT_PREFS,
@@ -132,6 +135,8 @@ import {
   type SortDir,
   type SortKey,
   type StatusFilter,
+  type ViewSort,
+
 } from "@/lib/positions-view-prefs";
 
 
