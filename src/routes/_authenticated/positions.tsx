@@ -17,6 +17,10 @@ import {
   FileDown,
   Loader2,
   Pencil,
+  Pin,
+  PinOff,
+  ArrowUpDown,
+
   RotateCcw,
   Rows3,
   HelpCircle,
