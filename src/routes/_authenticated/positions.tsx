@@ -251,7 +251,20 @@ function PositionsPage() {
   const restoredScrollRef = useRef(false);
   const exportButtonRef = useRef<HTMLButtonElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [statusMessage, setStatusMessage] = useState("");
+  const [statusMessage, setStatusMessageRaw] = useState("");
+  const lastStatusRef = useRef<{ text: string; at: number }>({ text: "", at: 0 });
+  /**
+   * Announces a message in the aria-live region, de-duplicating identical
+   * messages fired within the same user action (e.g. an apply handler that also
+   * runs a highlight/undo announcement) so screen readers never repeat them.
+   */
+  const setStatusMessage = useCallback((text: string) => {
+    const now = Date.now();
+    const last = lastStatusRef.current;
+    if (text === last.text && now - last.at < 1200) return;
+    lastStatusRef.current = { text, at: now };
+    setStatusMessageRaw(text);
+  }, []);
   const [isDesktop, setIsDesktop] = useState(false);
   const detailsRef = useRef<HTMLDivElement>(null);
   const userSelectedRef = useRef(false);
