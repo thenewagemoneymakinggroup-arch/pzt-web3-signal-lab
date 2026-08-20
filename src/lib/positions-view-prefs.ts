@@ -9,6 +9,7 @@ export type PositionsViewPrefs = {
   sortDir: SortDir;
   statusFilter: StatusFilter;
   search: string;
+  selectedId: string | null;
 };
 
 const STORAGE_KEY = "pzt.positions.view";
@@ -21,6 +22,7 @@ export const DEFAULT_PREFS: PositionsViewPrefs = {
   sortDir: "desc",
   statusFilter: "all",
   search: "",
+  selectedId: null,
 };
 
 function parse(raw: string | null): PositionsViewPrefs {
@@ -36,6 +38,7 @@ function parse(raw: string | null): PositionsViewPrefs {
         ? (value.statusFilter as StatusFilter)
         : DEFAULT_PREFS.statusFilter,
       search: typeof value.search === "string" ? value.search.slice(0, 120) : "",
+      selectedId: typeof value.selectedId === "string" ? value.selectedId : null,
     };
   } catch {
     return DEFAULT_PREFS;
@@ -43,7 +46,7 @@ function parse(raw: string | null): PositionsViewPrefs {
 }
 
 /**
- * Persists the positions list view (sort column, direction, status filter, search) to
+ * Persists the positions list view (sort column, direction, status filter, search, selected row) to
  * localStorage so it survives reloads and future sessions. Reads happen after
  * hydration to keep SSR markup stable.
  */
