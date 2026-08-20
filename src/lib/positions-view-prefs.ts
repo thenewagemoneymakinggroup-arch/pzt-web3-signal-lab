@@ -1,4 +1,9 @@
 import { useEffect, useState } from "react";
+import {
+  DEFAULT_HIDDEN_COLUMNS,
+  isColumnId,
+  type ColumnId,
+} from "@/lib/positions-columns";
 
 export type SortKey = "status" | "market" | "size" | "created_at" | "pnl";
 export type SortDir = "asc" | "desc";
@@ -11,6 +16,7 @@ export type PositionsViewPrefs = {
   search: string;
   selectedId: string | null;
   scrollY: number;
+  hiddenColumns: ColumnId[];
 };
 
 const STORAGE_KEY = "pzt.positions.view";
@@ -25,6 +31,7 @@ export const DEFAULT_PREFS: PositionsViewPrefs = {
   search: "",
   selectedId: null,
   scrollY: 0,
+  hiddenColumns: DEFAULT_HIDDEN_COLUMNS,
 };
 
 function parse(raw: string | null): PositionsViewPrefs {
@@ -45,6 +52,9 @@ function parse(raw: string | null): PositionsViewPrefs {
         typeof value.scrollY === "number" && Number.isFinite(value.scrollY) && value.scrollY >= 0
           ? value.scrollY
           : 0,
+      hiddenColumns: Array.isArray(value.hiddenColumns)
+        ? (value.hiddenColumns.filter(isColumnId) as ColumnId[])
+        : DEFAULT_HIDDEN_COLUMNS,
     };
   } catch {
     return DEFAULT_PREFS;
@@ -52,7 +62,7 @@ function parse(raw: string | null): PositionsViewPrefs {
 }
 
 /**
- * Persists the positions list view (sort column, direction, status filter, search, selected row, scroll offset) to
+ * Persists the positions list view (sort column, direction, status filter, search, selected row, scroll offset, visible columns) to
  * localStorage so it survives reloads and future sessions. Reads happen after
  * hydration to keep SSR markup stable.
  */
