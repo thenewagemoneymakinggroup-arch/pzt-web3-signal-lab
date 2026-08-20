@@ -51,7 +51,7 @@ export function PositionFormDialog() {
   const create = useServerFn(createPosition);
 
   const mutation = useMutation({
-    mutationFn: (input: Parameters<typeof create>[0]["data"]) => create({ data: input }),
+    mutationFn: (input: PositionInput) => create({ data: input }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["positions"] });
       toast.success("Position added");
