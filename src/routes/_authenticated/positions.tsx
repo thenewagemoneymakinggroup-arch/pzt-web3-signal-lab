@@ -1600,6 +1600,10 @@ function PositionsPage() {
                         if (target) {
                           setViewsOpen(false);
                           applyView(target.id);
+                          // Re-announce after applyView so the name is the last thing read out.
+                          setStatusMessage(
+                            `Applied saved view “${target.name}” with Enter. Filters, sort order, and visible columns updated. Undo is available.`,
+                          );
                         } else {
                           setStatusMessage(
                             visibleViews.length === 0
