@@ -207,6 +207,7 @@ export function parseViewsFileStrict(text: string): ImportResult {
   // rekeyed as "<id>--2", "<id>--3", … in file order so imports never collide.
   const seenIds = new Map<string, string[]>();
   const deduped: SavedView[] = [];
+  const rekeyed: ImportRekey[] = [];
   views.forEach((view) => {
     const names = seenIds.get(view.id);
     if (!names) {
@@ -221,12 +222,13 @@ export function parseViewsFileStrict(text: string): ImportResult {
       });
       return;
     }
-    const rekeyed = `${view.id}--${names.length + 1}`;
+    const newId = `${view.id}--${names.length + 1}`;
     names.push(view.name);
+    rekeyed.push({ name: view.name, fromId: view.id, toId: newId });
     warnings.push(
-      `Duplicate id "${view.id}" found; “${view.name}” was rekeyed to "${rekeyed}" so both views can be imported.`,
+      `Duplicate id "${view.id}" found; “${view.name}” was rekeyed to "${newId}" so both views can be imported.`,
     );
-    deduped.push({ ...view, id: rekeyed });
+    deduped.push({ ...view, id: newId });
   });
   views.length = 0;
   views.push(...deduped);
@@ -236,7 +238,7 @@ export function parseViewsFileStrict(text: string): ImportResult {
     throw new Error(`No valid saved views were found. ${detail}`);
   }
 
-  return { views, problems, schemaVersion, warnings };
+  return { views, problems, rekeyed, schemaVersion, warnings };
 }
 
 export type ImportPlan = {
