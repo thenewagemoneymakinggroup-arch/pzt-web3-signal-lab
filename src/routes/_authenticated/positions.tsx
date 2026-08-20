@@ -92,7 +92,9 @@ import {
 } from "@/lib/positions.functions";
 import { buildPositionsCsv, downloadCsv } from "@/lib/positions-csv";
 import {
+  DEFAULT_PREFS,
   usePositionsViewPrefs,
+
   type Density,
   type SavedView,
   type SortDir,
