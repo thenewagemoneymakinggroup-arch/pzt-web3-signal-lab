@@ -3,10 +3,14 @@ import { COLUMN_IDS, orderColumns, type ColumnId } from "@/lib/positions-columns
 import type { SavedView } from "@/lib/positions-view-prefs";
 
 export const VIEWS_FILE_KIND = "pzt.positions.views";
+/** Current export schema version. Bumped whenever the saved-view shape changes. */
+export const VIEWS_FILE_VERSION = 2;
 
 type ViewsFile = {
   kind: string;
+  /** Legacy field kept for readers of v1 files. */
   version: number;
+  schemaVersion: number;
   exportedAt: string;
   views: SavedView[];
 };
@@ -15,7 +19,8 @@ type ViewsFile = {
 export function buildViewsFile(views: SavedView[]): string {
   const payload: ViewsFile = {
     kind: VIEWS_FILE_KIND,
-    version: 1,
+    version: VIEWS_FILE_VERSION,
+    schemaVersion: VIEWS_FILE_VERSION,
     exportedAt: new Date().toISOString(),
     views,
   };
@@ -50,11 +55,39 @@ const savedViewSchema = z.object({
 
 const fileSchema = z.object({
   views: z.array(z.unknown()).min(1, "the file contains no views"),
+  schemaVersion: z.number().int().positive().optional(),
+  version: z.number().int().positive().optional(),
 });
 
 export type ImportProblem = { entry: string; detail: string };
 
-export type ImportResult = { views: SavedView[]; problems: ImportProblem[] };
+export type ImportResult = {
+  views: SavedView[];
+  problems: ImportProblem[];
+  /** Schema version detected in the file (0 when the file was a bare array). */
+  schemaVersion: number;
+  /** Human-readable notes about migrations applied to older formats. */
+  warnings: string[];
+};
+
+/**
+ * Upgrades a pre-v2 (or bare-array) entry to the current saved-view shape by
+ * filling in fields that older exports did not carry.
+ */
+function migrateLegacyEntry(entry: unknown): unknown {
+  if (typeof entry !== "object" || entry === null) return entry;
+  const raw = entry as Record<string, unknown>;
+  return {
+    id: typeof raw["id"] === "string" ? raw["id"] : `legacy-${Math.random().toString(36).slice(2, 10)}`,
+    name: raw["name"],
+    sortKey: raw["sortKey"] ?? "created_at",
+    sortDir: raw["sortDir"] ?? "desc",
+    statusFilter: raw["statusFilter"] ?? raw["filter"] ?? "all",
+    search: typeof raw["search"] === "string" ? raw["search"] : "",
+    hiddenColumns: Array.isArray(raw["hiddenColumns"]) ? raw["hiddenColumns"] : [],
+    columnOrder: Array.isArray(raw["columnOrder"]) ? raw["columnOrder"] : COLUMN_IDS,
+  };
+}
 
 function describe(issue: z.ZodIssue): string {
   const field = issue.path.join(".") || "value";
@@ -75,8 +108,11 @@ export function parseViewsFileStrict(text: string): ImportResult {
   }
 
   let entries: unknown[];
+  let schemaVersion = VIEWS_FILE_VERSION;
+  const warnings: string[] = [];
   if (Array.isArray(value)) {
     entries = value;
+    schemaVersion = 0;
     if (entries.length === 0) throw new Error("The file contains an empty list of views.");
   } else if (typeof value === "object" && value !== null) {
     const parsed = fileSchema.safeParse(value);
@@ -86,6 +122,7 @@ export function parseViewsFileStrict(text: string): ImportResult {
       );
     }
     entries = parsed.data.views;
+    schemaVersion = parsed.data.schemaVersion ?? parsed.data.version ?? 0;
   } else {
     throw new Error("The file must contain a views list or an exported views object.");
   }
@@ -93,12 +130,28 @@ export function parseViewsFileStrict(text: string): ImportResult {
   const views: SavedView[] = [];
   const problems: ImportProblem[] = [];
 
+  if (schemaVersion === 0) {
+    warnings.push(
+      "This file has no schema version, so it was treated as a legacy export and upgraded to the current format.",
+    );
+  } else if (schemaVersion < VIEWS_FILE_VERSION) {
+    warnings.push(
+      `This file uses schema version ${schemaVersion}; it was migrated to version ${VIEWS_FILE_VERSION}. Missing fields were filled with defaults.`,
+    );
+  } else if (schemaVersion > VIEWS_FILE_VERSION) {
+    warnings.push(
+      `This file uses a newer schema version (${schemaVersion}) than this app supports (${VIEWS_FILE_VERSION}). Unknown fields were ignored.`,
+    );
+  }
+  const needsMigration = schemaVersion < VIEWS_FILE_VERSION;
+
   entries.forEach((entry, index) => {
     const label =
       typeof entry === "object" && entry !== null && typeof (entry as { name?: unknown }).name === "string"
         ? `“${((entry as { name: string }).name || "").slice(0, 60)}”`
         : `Entry ${index + 1}`;
-    const parsed = savedViewSchema.safeParse(entry);
+    const candidate = needsMigration ? migrateLegacyEntry(entry) : entry;
+    const parsed = savedViewSchema.safeParse(candidate);
     if (!parsed.success) {
       problems.push({ entry: label, detail: parsed.error.issues.map(describe).join("; ") });
       return;
@@ -115,7 +168,7 @@ export function parseViewsFileStrict(text: string): ImportResult {
     throw new Error(`No valid saved views were found. ${detail}`);
   }
 
-  return { views, problems };
+  return { views, problems, schemaVersion, warnings };
 }
 
 export type ImportPlan = {
