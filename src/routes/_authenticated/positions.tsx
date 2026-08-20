@@ -113,6 +113,11 @@ import {
   type ImportProblem,
 } from "@/lib/positions-views-io";
 import {
+  nextHighlight,
+  shouldAnnounce,
+  validateViewName,
+} from "@/lib/positions-views-helpers";
+import {
   DEFAULT_PREFS,
   usePositionsViewPrefs,
 
