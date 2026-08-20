@@ -2126,6 +2126,47 @@ function PositionsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
+      <AlertDialog
+        open={pendingDeleteViewId !== null}
+        onOpenChange={(open) => {
+          if (open) return;
+          const view = savedViews.find((v) => v.id === pendingDeleteViewId);
+          setPendingDeleteViewId(null);
+          if (view) {
+            setStatusMessage(
+              `Deletion cancelled. Saved view “${view.name}” was kept. Focus returned to the Views button.`,
+            );
+          }
+          requestAnimationFrame(() => viewsTriggerRef.current?.focus());
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this saved view?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {`“${savedViews.find((v) => v.id === pendingDeleteViewId)?.name ?? ""}” will be removed from your saved views. Your current filters and columns stay as they are, and you can undo this straight after.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel aria-label="Cancel deletion and keep this saved view">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              aria-label="Confirm deletion of this saved view"
+              onClick={() => {
+                const id = pendingDeleteViewId;
+                setPendingDeleteViewId(null);
+                if (id) deleteView(id);
+              }}
+            >
+              Delete view
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+
+
       <Dialog
         open={savingView}
         onOpenChange={(open) => {
