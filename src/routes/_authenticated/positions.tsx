@@ -258,6 +258,7 @@ function PositionsPage() {
   const [savingView, setSavingView] = useState(false);
   const [viewName, setViewName] = useState("");
   const [renamingViewId, setRenamingViewId] = useState<string | null>(null);
+  const [viewNameError, setViewNameError] = useState("");
   const columnFocusRef = useRef<string | null>(null);
   const [viewsOpen, setViewsOpen] = useState(false);
   const viewsTriggerRef = useRef<HTMLButtonElement>(null);
