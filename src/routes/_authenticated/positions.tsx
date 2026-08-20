@@ -21,6 +21,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -126,16 +136,44 @@ function compareRows(a: PositionRow, b: PositionRow, key: SortKey) {
   }
 }
 
+type ConfirmKind = "close" | "reopen" | "delete";
+
+type ConfirmRequest = { kind: ConfirmKind; id: string; market: string };
+
+const CONFIRM_COPY: Record<
+  ConfirmKind,
+  { title: string; body: (market: string) => string; action: string; destructive?: boolean }
+> = {
+  close: {
+    title: "Close this position?",
+    body: (market) => `${market} will be marked as closed. You can reopen it later.`,
+    action: "Close position",
+  },
+  reopen: {
+    title: "Reopen this position?",
+    body: (market) => `${market} will move back to your open positions and count towards exposure.`,
+    action: "Reopen position",
+  },
+  delete: {
+    title: "Delete this position?",
+    body: (market) => `${market} will be permanently removed from your ledger. This cannot be undone.`,
+    action: "Delete position",
+    destructive: true,
+  },
+};
+
 function PositionsPage() {
   const fetchPositions = useServerFn(listPositions);
   const queryClient = useQueryClient();
 
   const { prefs, setPrefs } = usePositionsViewPrefs();
   const { sortKey, sortDir, statusFilter } = prefs;
-  const [search, setSearch] = useState("");
+  const search = prefs.search;
+  const setSearch = (value: string) => setPrefs((prev) => ({ ...prev, search: value }));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [sortAnnouncement, setSortAnnouncement] = useState("");
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
   const detailsRef = useRef<HTMLDivElement>(null);
 
   const setStatusFilter = (value: StatusFilter) =>
@@ -233,7 +271,36 @@ function PositionsPage() {
     if (selected) detailsRef.current?.focus();
   }, [selected?.id]);
 
-  const selectRow = (id: string) => setSelectedId((prev) => (prev === id ? null : id));
+  const focusRowTrigger = (id: string) => {
+    const candidates = Array.from(
+      document.querySelectorAll<HTMLButtonElement>(`[data-row-trigger="${id}"]`),
+    );
+    const visible = candidates.find((el) => el.offsetParent !== null) ?? candidates[0];
+    visible?.focus();
+  };
+
+  const closeDetails = () => {
+    const id = selectedId;
+    setSelectedId(null);
+    if (id) requestAnimationFrame(() => focusRowTrigger(id));
+  };
+
+  const selectRow = (id: string) => {
+    if (selectedId === id) {
+      closeDetails();
+      return;
+    }
+    setSelectedId(id);
+  };
+
+  const confirmCopy = confirm ? CONFIRM_COPY[confirm.kind] : null;
+
+  const runConfirmed = () => {
+    if (!confirm) return;
+    if (confirm.kind === "delete") deleteMutation.mutate({ id: confirm.id });
+    else statusMutation.mutate({ id: confirm.id, status: confirm.kind === "close" ? "closed" : "open" });
+    setConfirm(null);
+  };
 
   const exportCsv = () => {
     if (visible.length === 0) {
@@ -305,8 +372,14 @@ function PositionsPage() {
           ref={detailsRef}
           tabIndex={-1}
           className="min-w-0 focus:outline-none"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.stopPropagation();
+              closeDetails();
+            }
+          }}
         >
-          <PositionDetailsPanel position={selected} onClose={() => setSelectedId(null)} />
+          <PositionDetailsPanel position={selected} onClose={closeDetails} />
         </div>
       ) : null}
 
@@ -452,6 +525,7 @@ function PositionsPage() {
                           <button
                             type="button"
                             className="max-w-full truncate rounded-sm text-card-title underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                            data-row-trigger={row.id}
                             aria-expanded={isSelected}
                             aria-controls={isSelected ? "position-details" : undefined}
                             onClick={() => selectRow(row.id)}
@@ -503,9 +577,10 @@ function PositionsPage() {
                           variant="outline"
                           disabled={rowBusy}
                           onClick={() =>
-                            statusMutation.mutate({
+                            setConfirm({
+                              kind: row.status === "open" ? "close" : "reopen",
                               id: row.id,
-                              status: row.status === "open" ? "closed" : "open",
+                              market: row.market,
                             })
                           }
                         >
@@ -520,7 +595,9 @@ function PositionsPage() {
                           size="sm"
                           variant="ghost"
                           disabled={rowBusy}
-                          onClick={() => deleteMutation.mutate({ id: row.id })}
+                          onClick={() =>
+                            setConfirm({ kind: "delete", id: row.id, market: row.market })
+                          }
                         >
                           {rowBusy && deleteMutation.isPending ? "Removing…" : "Delete"}
                           <span className="sr-only"> {row.market}</span>
@@ -568,7 +645,8 @@ function PositionsPage() {
                             <button
                               type="button"
                               className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-                              aria-expanded={isSelected}
+                              data-row-trigger={row.id}
+                            aria-expanded={isSelected}
                               aria-controls={isSelected ? "position-details" : undefined}
                               onClick={() => selectRow(row.id)}
                             >
@@ -605,9 +683,10 @@ function PositionsPage() {
                                 variant="outline"
                                 disabled={rowBusy}
                                 onClick={() =>
-                                  statusMutation.mutate({
+                                  setConfirm({
+                                    kind: row.status === "open" ? "close" : "reopen",
                                     id: row.id,
-                                    status: row.status === "open" ? "closed" : "open",
+                                    market: row.market,
                                   })
                                 }
                               >
@@ -622,7 +701,9 @@ function PositionsPage() {
                                 size="sm"
                                 variant="ghost"
                                 disabled={rowBusy}
-                                onClick={() => deleteMutation.mutate({ id: row.id })}
+                                onClick={() =>
+                            setConfirm({ kind: "delete", id: row.id, market: row.market })
+                          }
                               >
                                 {rowBusy && deleteMutation.isPending ? "Removing…" : "Delete"}
                                 <span className="sr-only"> {row.market}</span>
@@ -639,6 +720,32 @@ function PositionsPage() {
           )}
         </Panel>
       </section>
+
+      <AlertDialog open={confirm !== null} onOpenChange={(open) => (open ? null : setConfirm(null))}>
+        <AlertDialogContent>
+          {confirm && confirmCopy ? (
+            <>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{confirmCopy.title}</AlertDialogTitle>
+                <AlertDialogDescription>{confirmCopy.body(confirm.market)}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={runConfirmed}
+                  className={
+                    confirmCopy.destructive
+                      ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                      : undefined
+                  }
+                >
+                  {confirmCopy.action}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </>
+          ) : null}
+        </AlertDialogContent>
+      </AlertDialog>
     </PageContainer>
   );
 }
