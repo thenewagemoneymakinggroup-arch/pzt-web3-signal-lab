@@ -710,9 +710,7 @@ function PositionsPage() {
         `Import ready for review: ${plan.added.length} new views, ${plan.replaced.length} existing views would be replaced${problems.length > 0 ? `, ${problems.length} entries skipped` : ""}.${warnings.length > 0 ? ` Warning: ${warnings.join(" ")}` : ""} Confirm to continue.`,
       );
     } catch (error) {
-      const reason = error instanceof Error ? error.message : "Unknown error";
-      setViewsError(`Saved views import failed. ${reason}`);
-      toast.error("Could not import saved views", { description: reason });
+      failImport(error instanceof Error ? error.message : "Unknown error");
     }
   };
 
