@@ -98,6 +98,12 @@ import {
 } from "@/lib/positions.functions";
 import { buildPositionsCsv, downloadCsv } from "@/lib/positions-csv";
 import {
+  buildViewsFile,
+  downloadJson,
+  mergeViews,
+  parseViewsFile,
+} from "@/lib/positions-views-io";
+import {
   DEFAULT_PREFS,
   usePositionsViewPrefs,
 
