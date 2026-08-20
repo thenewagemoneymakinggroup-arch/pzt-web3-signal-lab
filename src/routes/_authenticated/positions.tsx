@@ -258,6 +258,7 @@ function PositionsPage() {
   const [savingView, setSavingView] = useState(false);
   const [viewName, setViewName] = useState("");
   const [renamingViewId, setRenamingViewId] = useState<string | null>(null);
+  const [viewNameError, setViewNameError] = useState("");
   const columnFocusRef = useRef<string | null>(null);
   const [viewsOpen, setViewsOpen] = useState(false);
   const viewsTriggerRef = useRef<HTMLButtonElement>(null);
@@ -420,33 +421,50 @@ function PositionsPage() {
 
   const saveCurrentView = () => {
     const name = viewName.trim().slice(0, 60);
-    if (!name) return;
+    if (!name) {
+      setViewNameError("Enter a name for this view before confirming.");
+      setStatusMessage("Enter a name for this view before confirming.");
+      return;
+    }
 
     if (renamingViewId) {
       const target = savedViews.find((v) => v.id === renamingViewId);
+      if (savedViews.some((v) => v.name === name && v.id !== renamingViewId)) {
+        const message = `Another saved view is already called “${name}”. Choose a different name.`;
+        setViewNameError(message);
+        setStatusMessage(message);
+        return;
+      }
       const before = savedViews;
       setPrefs((prev) => ({
         ...prev,
         savedViews: prev.savedViews.map((v) => (v.id === renamingViewId ? { ...v, name } : v)),
+        lastAppliedViewName:
+          prev.lastAppliedViewName === target?.name ? name : prev.lastAppliedViewName,
       }));
       setSavingView(false);
       setRenamingViewId(null);
       setViewName("");
-      setPrefs((prev) => ({
-        ...prev,
-        lastAppliedViewName:
-          prev.lastAppliedViewName === target?.name ? name : prev.lastAppliedViewName,
-      }));
+      setViewNameError("");
+      // Keep the renamed view highlighted under its new name.
+      setViewSearch("");
+      setViewHighlight(Math.max(0, savedViews.findIndex((v) => v.id === renamingViewId)));
+      setViewHighlightActive(true);
       setStatusMessage(
-        `View “${target?.name ?? name}” renamed to “${name}”. Undo is available.`,
+        `View “${target?.name ?? name}” renamed to “${name}”. It stays highlighted in the Views menu. Undo is available.`,
       );
       offerViewUndo(
         `Renamed view to “${name}”`,
         `View rename undone. “${name}” is called “${target?.name ?? name}” again.`,
-        { savedViews: before },
+        {
+          savedViews: before,
+          lastAppliedViewName: prefs.lastAppliedViewName,
+        },
       );
       return;
     }
+    setViewNameError("");
+
 
     const id = `view-${Date.now().toString(36)}`;
     const view: SavedView = { id, name, ...snapshotOfCurrent() };
@@ -466,7 +484,11 @@ function PositionsPage() {
     if (!view) return;
     setRenamingViewId(id);
     setViewName(view.name);
+    setViewNameError("");
     setSavingView(true);
+    setStatusMessage(
+      `Rename dialog open for saved view “${view.name}”. Type a new name, then confirm with Rename view or cancel to keep the current name.`,
+    );
   };
 
   /**
@@ -477,9 +499,11 @@ function PositionsPage() {
     toastTitle: string,
     undoneMessage: string,
     snapshot: Partial<PositionsViewPrefs>,
+    afterRestore?: () => void,
   ) => {
     const restore = () => {
       setPrefs((prev) => ({ ...prev, ...snapshot }));
+      afterRestore?.();
       setStatusMessage(`${undoneMessage} Focus returned to the Views button.`);
       toast.success("Change undone");
       requestAnimationFrame(() => viewsTriggerRef.current?.focus());
@@ -564,15 +588,23 @@ function PositionsPage() {
     setStatusMessage(
       `View “${view.name}” deleted.${wasActive ? " Filters and visible columns are no longer bound to a saved view." : ""} Undo is available.`,
     );
+    // The deleted row is gone, so drop any stale highlight in the results list.
+    setViewHighlight(0);
+    setViewHighlightActive(false);
     requestAnimationFrame(() => viewsTriggerRef.current?.focus());
 
     offerViewUndo(
       `Deleted view “${view.name}”`,
-      `View “${view.name}” restored.`,
+      `Deletion undone — saved view “${view.name}” is restored and highlighted in the Views menu.`,
       {
         savedViews: before,
         activeViewId: wasActive ? id : activeViewId,
         lastAppliedViewName: prefs.lastAppliedViewName,
+      },
+      () => {
+        setViewSearch("");
+        setViewHighlight(Math.max(0, before.findIndex((v) => v.id === id)));
+        setViewHighlightActive(true);
       },
     );
   };
@@ -704,6 +736,18 @@ function PositionsPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+
+  /** Toggles the in-menu shortcuts help panel and announces the new state. */
+  const toggleViewHelp = () => {
+    setViewHelpOpen((open) => {
+      setStatusMessage(
+        open
+          ? "Keyboard shortcuts help hidden. Press Alt plus H to show it again."
+          : "Keyboard shortcuts help shown. Press Alt plus H to hide it.",
+      );
+      return !open;
+    });
+  };
 
   /** Resets the Views menu search and re-announces the matching count. */
   const clearViewSearch = () => {
@@ -1441,6 +1485,12 @@ function PositionsPage() {
                   cancelPendingView();
                 }}
                 onKeyDown={(event) => {
+                  // Alt + H toggles the shortcuts help panel without leaving the menu.
+                  if (event.altKey && (event.key === "h" || event.key === "H")) {
+                    event.preventDefault();
+                    toggleViewHelp();
+                    return;
+                  }
                   // "/" jumps to the search box from anywhere in the menu.
                   if (event.key === "/" && event.target !== viewSearchRef.current) {
                     event.preventDefault();
@@ -1498,6 +1548,11 @@ function PositionsPage() {
                     onKeyDown={(event) => {
                       // Let the field own typing; Radix menu typeahead would swallow it.
                       if (event.key !== "Escape" && event.key !== "Tab") event.stopPropagation();
+                      if (event.altKey && (event.key === "h" || event.key === "H")) {
+                        event.preventDefault();
+                        toggleViewHelp();
+                        return;
+                      }
                       if (event.key === "Escape") {
                         event.preventDefault();
                         cancelPendingView();
@@ -1550,6 +1605,10 @@ function PositionsPage() {
                         if (target) {
                           setViewsOpen(false);
                           applyView(target.id);
+                          // Re-announce after applyView so the name is the last thing read out.
+                          setStatusMessage(
+                            `Applied saved view “${target.name}” with Enter. Filters, sort order, and visible columns updated. Undo is available.`,
+                          );
                         } else {
                           setStatusMessage(
                             visibleViews.length === 0
@@ -1599,15 +1658,9 @@ function PositionsPage() {
                     className="mt-1 min-h-11 w-full justify-start sm:min-h-9"
                     aria-expanded={viewHelpOpen}
                     aria-controls="views-shortcuts-help"
-                    aria-label={`${viewHelpOpen ? "Hide" : "Show"} keyboard shortcuts for the Views menu`}
-                    onClick={() => {
-                      setViewHelpOpen((open) => !open);
-                      setStatusMessage(
-                        viewHelpOpen
-                          ? "Keyboard shortcuts help hidden."
-                          : "Keyboard shortcuts help shown.",
-                      );
-                    }}
+                    title="Keyboard shortcuts (Alt + H)"
+                    aria-label={`${viewHelpOpen ? "Hide" : "Show"} keyboard shortcuts for the Views menu. Shortcut: Alt plus H.`}
+                    onClick={toggleViewHelp}
                   >
                     <HelpCircle aria-hidden className="size-4" />
                     Keyboard shortcuts
@@ -1633,6 +1686,10 @@ function PositionsPage() {
                       <div className="flex justify-between gap-2">
                         <dt>Apply highlighted</dt>
                         <dd className="text-foreground">Enter</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt>Toggle this help</dt>
+                        <dd className="text-foreground">Alt + H</dd>
                       </div>
                       <div className="flex justify-between gap-2">
                         <dt>Apply view 1–9</dt>
@@ -2171,8 +2228,19 @@ function PositionsPage() {
         open={savingView}
         onOpenChange={(open) => {
           setSavingView(open);
-          if (!open) setRenamingViewId(null);
+          if (!open) {
+            const target = savedViews.find((v) => v.id === renamingViewId);
+            if (target) {
+              setStatusMessage(
+                `Rename cancelled. Saved view “${target.name}” keeps its name. Focus returned to the Views button.`,
+              );
+              requestAnimationFrame(() => viewsTriggerRef.current?.focus());
+            }
+            setRenamingViewId(null);
+            setViewNameError("");
+          }
         }}
+
       >
         <DialogContent>
           <DialogHeader>
@@ -2192,7 +2260,12 @@ function PositionsPage() {
               maxLength={60}
               value={viewName}
               placeholder="e.g. Open longs by P/L"
-              onChange={(event) => setViewName(event.target.value)}
+              aria-invalid={viewNameError !== "" || undefined}
+              aria-describedby="view-name-error"
+              onChange={(event) => {
+                setViewName(event.target.value);
+                setViewNameError("");
+              }}
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
                   event.preventDefault();
@@ -2200,12 +2273,36 @@ function PositionsPage() {
                 }
               }}
             />
+            <p
+              id="view-name-error"
+              role="alert"
+              aria-live="assertive"
+              className="text-support mt-1 text-destructive"
+            >
+              {viewNameError}
+            </p>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setSavingView(false)}>
+            <Button
+              variant="outline"
+              aria-label={
+                renamingViewId
+                  ? "Cancel rename and keep the current view name"
+                  : "Cancel saving this view"
+              }
+              onClick={() => setSavingView(false)}
+            >
               Cancel
             </Button>
-            <Button disabled={viewName.trim() === ""} onClick={saveCurrentView}>
+            <Button
+              disabled={viewName.trim() === ""}
+              aria-label={
+                renamingViewId
+                  ? `Confirm rename to ${viewName.trim() || "new name"}`
+                  : "Save this view"
+              }
+              onClick={saveCurrentView}
+            >
               {renamingViewId ? "Rename view" : "Save view"}
             </Button>
           </DialogFooter>
