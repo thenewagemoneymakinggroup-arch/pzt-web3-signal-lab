@@ -163,6 +163,35 @@ export function parseViewsFileStrict(text: string): ImportResult {
     });
   });
 
+  // Deterministic duplicate-ID resolution: identical id + identical name is a
+  // repeated entry and is skipped; identical id with a different name is
+  // rekeyed as "<id>--2", "<id>--3", … in file order so imports never collide.
+  const seenIds = new Map<string, string[]>();
+  const deduped: SavedView[] = [];
+  views.forEach((view) => {
+    const names = seenIds.get(view.id);
+    if (!names) {
+      seenIds.set(view.id, [view.name]);
+      deduped.push(view);
+      return;
+    }
+    if (names.includes(view.name)) {
+      problems.push({
+        entry: `“${view.name}”`,
+        detail: `duplicate id "${view.id}" with the same name — skipped as a repeated entry`,
+      });
+      return;
+    }
+    const rekeyed = `${view.id}--${names.length + 1}`;
+    names.push(view.name);
+    warnings.push(
+      `Duplicate id "${view.id}" found; “${view.name}” was rekeyed to "${rekeyed}" so both views can be imported.`,
+    );
+    deduped.push({ ...view, id: rekeyed });
+  });
+  views.length = 0;
+  views.push(...deduped);
+
   if (views.length === 0) {
     const detail = problems.map((p) => `${p.entry} — ${p.detail}`).join("; ");
     throw new Error(`No valid saved views were found. ${detail}`);

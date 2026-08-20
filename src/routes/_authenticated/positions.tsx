@@ -113,6 +113,11 @@ import {
   type ImportProblem,
 } from "@/lib/positions-views-io";
 import {
+  nextHighlight,
+  shouldAnnounce,
+  validateViewName,
+} from "@/lib/positions-views-helpers";
+import {
   DEFAULT_PREFS,
   usePositionsViewPrefs,
 
@@ -260,11 +265,11 @@ function PositionsPage() {
    */
   const setStatusMessage = useCallback((text: string) => {
     const now = Date.now();
-    const last = lastStatusRef.current;
-    if (text === last.text && now - last.at < 1200) return;
+    if (!shouldAnnounce(text, lastStatusRef.current, now)) return;
     lastStatusRef.current = { text, at: now };
     setStatusMessageRaw(text);
   }, []);
+  const renameReturnIdRef = useRef<string | null>(null);
   const [isDesktop, setIsDesktop] = useState(false);
   const detailsRef = useRef<HTMLDivElement>(null);
   const userSelectedRef = useRef(false);
@@ -433,33 +438,16 @@ function PositionsPage() {
   };
 
   const saveCurrentView = () => {
-    const name = viewName.trim().slice(0, 60);
     const target = renamingViewId ? savedViews.find((v) => v.id === renamingViewId) : undefined;
-    if (!name) {
-      const message = renamingViewId
-        ? `Enter a name to rename “${target?.name ?? "this view"}”. A saved view name cannot be empty.`
-        : "Enter a name for this view before confirming.";
-      setViewNameError(message);
-      setStatusMessage(message);
+    const check = validateViewName(viewName, savedViews, renamingViewId);
+    if (!check.ok) {
+      setViewNameError(check.error);
+      setStatusMessage(check.error);
       return;
     }
+    const name = check.name;
 
     if (renamingViewId) {
-      const clash = savedViews.find(
-        (v) => v.id !== renamingViewId && v.name.toLowerCase() === name.toLowerCase(),
-      );
-      if (clash) {
-        const message = `Another saved view is already called “${clash.name}”. Choose a different name.`;
-        setViewNameError(message);
-        setStatusMessage(message);
-        return;
-      }
-      if (target && target.name === name) {
-        const message = `“${name}” is already the name of this view. Change it or cancel.`;
-        setViewNameError(message);
-        setStatusMessage(message);
-        return;
-      }
       const before = savedViews;
       setPrefs((prev) => ({
         ...prev,
@@ -507,13 +495,30 @@ function PositionsPage() {
   const startRenameView = (id: string) => {
     const view = savedViews.find((v) => v.id === id);
     if (!view) return;
+    renameReturnIdRef.current = id;
     setRenamingViewId(id);
     setViewName(view.name);
     setViewNameError("");
     setSavingView(true);
     setStatusMessage(
-      `Rename dialog open for saved view “${view.name}”. Type a new name, then confirm with Rename view or cancel to keep the current name.`,
+      `Rename dialog open for saved view “${view.name}”. Type a new name, then confirm with Rename view or cancel to keep the current name. Focus stays inside the dialog until you confirm or cancel.`,
     );
+  };
+
+  /**
+   * Returns focus after the rename dialog closes: to the saved view row it was
+   * opened from when the Views menu is still open, otherwise to the Views button.
+   */
+  const restoreRenameFocus = () => {
+    const id = renameReturnIdRef.current;
+    renameReturnIdRef.current = null;
+    requestAnimationFrame(() => {
+      const option = id
+        ? document.getElementById(`view-option-${id}`)
+        : null;
+      if (option) option.focus();
+      else viewsTriggerRef.current?.focus();
+    });
   };
 
   /**
@@ -655,11 +660,42 @@ function PositionsPage() {
     }
   };
 
-  /** Validates a chosen file and stages a confirmation step before anything changes. */
+  /**
+   * Validates a chosen file and stages a confirmation step before anything changes.
+   * Corrupted, empty, oversized, or non-JSON files only produce an aria-live error —
+   * stored saved views are never touched until the confirmation step runs.
+   */
   const stageImport = async (file: File) => {
     setViewsError("");
+    const failImport = (reason: string) => {
+      setPendingImport(null);
+      setViewsError(
+        `Saved views import failed. ${reason} Your existing saved views were not changed.`,
+      );
+      toast.error("Could not import saved views", { description: reason });
+    };
     try {
-      const { views, problems, warnings, schemaVersion } = parseViewsFileStrict(await file.text());
+      if (file.size === 0) {
+        failImport("The file is empty.");
+        return;
+      }
+      if (file.size > 1_000_000) {
+        failImport("The file is larger than 1 MB, which is not a saved views export.");
+        return;
+      }
+      const isJsonName = file.name.toLowerCase().endsWith(".json");
+      if (!isJsonName && file.type && !file.type.includes("json")) {
+        failImport(`“${file.name}” is not a JSON file. Export your views again and retry.`);
+        return;
+      }
+      let text: string;
+      try {
+        text = await file.text();
+      } catch {
+        failImport("The file could not be read. It may be corrupted or unavailable.");
+        return;
+      }
+      const { views, problems, warnings, schemaVersion } = parseViewsFileStrict(text);
       const plan = planImport(savedViews, views);
       setPendingImport({
         fileName: file.name,
@@ -674,9 +710,7 @@ function PositionsPage() {
         `Import ready for review: ${plan.added.length} new views, ${plan.replaced.length} existing views would be replaced${problems.length > 0 ? `, ${problems.length} entries skipped` : ""}.${warnings.length > 0 ? ` Warning: ${warnings.join(" ")}` : ""} Confirm to continue.`,
       );
     } catch (error) {
-      const reason = error instanceof Error ? error.message : "Unknown error";
-      setViewsError(`Saved views import failed. ${reason}`);
-      toast.error("Could not import saved views", { description: reason });
+      failImport(error instanceof Error ? error.message : "Unknown error");
     }
   };
 
@@ -1529,6 +1563,21 @@ function PositionsPage() {
                     startRenameView(highlighted.id);
                     return;
                   }
+                  // Alt + E exports saved views without leaving the menu.
+                  if (event.altKey && (event.key === "e" || event.key === "E")) {
+                    event.preventDefault();
+                    exportViews();
+                    return;
+                  }
+                  // Alt + I opens the file picker to import saved views.
+                  if (event.altKey && (event.key === "i" || event.key === "I")) {
+                    event.preventDefault();
+                    setStatusMessage(
+                      "Choose a saved views JSON file to import. Nothing changes until you confirm the import.",
+                    );
+                    requestAnimationFrame(() => importInputRef.current?.click());
+                    return;
+                  }
                   // "/" jumps to the search box from anywhere in the menu.
                   if (event.key === "/" && event.target !== viewSearchRef.current) {
                     event.preventDefault();
@@ -1620,14 +1669,12 @@ function PositionsPage() {
                           );
                           return;
                         }
-                        const next = !viewHighlightActive
-                          ? event.key === "ArrowDown"
-                            ? 0
-                            : visibleViews.length - 1
-                          : (viewHighlight +
-                              (event.key === "ArrowDown" ? 1 : -1) +
-                              visibleViews.length) %
-                            visibleViews.length;
+                        const next = nextHighlight(
+                          event.key === "ArrowDown" ? "ArrowDown" : "ArrowUp",
+                          viewHighlight,
+                          viewHighlightActive,
+                          visibleViews.length,
+                        );
                         setViewHighlight(next);
                         setViewHighlightActive(true);
                         setStatusMessage(
@@ -1732,6 +1779,14 @@ function PositionsPage() {
                       <div className="flex justify-between gap-2">
                         <dt>Rename highlighted</dt>
                         <dd className="text-foreground">Alt + R</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt>Export views</dt>
+                        <dd className="text-foreground">Alt + E</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt>Import views</dt>
+                        <dd className="text-foreground">Alt + I</dd>
                       </div>
                       <div className="flex justify-between gap-2">
                         <dt>Apply view 1–9</dt>
@@ -1841,20 +1896,24 @@ function PositionsPage() {
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  aria-label="Export saved views to a JSON file"
+                  aria-label="Export saved views to a JSON file. Shortcut: Alt plus E."
+                  title="Export views (Alt + E)"
                   onSelect={() => exportViews()}
                 >
                   <Upload aria-hidden className="size-4" />
                   Export views…
+                  <span className="text-support ml-auto text-muted-foreground">Alt + E</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  aria-label="Import saved views from a JSON file"
+                  aria-label="Import saved views from a JSON file. Shortcut: Alt plus I."
+                  title="Import views (Alt + I)"
                   onSelect={() => {
                     requestAnimationFrame(() => importInputRef.current?.click());
                   }}
                 >
                   <FileDown aria-hidden className="size-4" />
                   Import views…
+                  <span className="text-support ml-auto text-muted-foreground">Alt + I</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
 
@@ -2274,9 +2333,8 @@ function PositionsPage() {
             const target = savedViews.find((v) => v.id === renamingViewId);
             if (target) {
               setStatusMessage(
-                `Rename cancelled. Saved view “${target.name}” keeps its name. Focus returned to the Views button.`,
+                `Rename cancelled. Saved view “${target.name}” keeps its name. Focus returned to the saved view.`,
               );
-              requestAnimationFrame(() => viewsTriggerRef.current?.focus());
             }
             setRenamingViewId(null);
             setViewNameError("");
@@ -2284,7 +2342,14 @@ function PositionsPage() {
         }}
 
       >
-        <DialogContent>
+        <DialogContent
+          // Radix traps focus inside the dialog while open; on close we send focus
+          // back to the saved view row it was opened from, or the Views button.
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            restoreRenameFocus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>{renamingViewId ? "Rename this view" : "Save this view"}</DialogTitle>
             <DialogDescription>

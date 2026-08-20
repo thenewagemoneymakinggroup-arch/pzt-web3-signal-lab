@@ -1,0 +1,73 @@
+import type { SavedView } from "@/lib/positions-view-prefs";
+
+/**
+ * Decides whether an aria-live message should be announced. Identical text
+ * fired inside the same user action (default 1.2s window) is suppressed so
+ * applied / highlighted / undo messages never read out twice.
+ */
+export function shouldAnnounce(
+  text: string,
+  last: { text: string; at: number },
+  now: number,
+  windowMs = 1200,
+): boolean {
+  return !(text === last.text && now - last.at < windowMs);
+}
+
+/** Roving highlight for the Views menu results list (Up/Down/Home/End). */
+export function nextHighlight(
+  key: "ArrowDown" | "ArrowUp" | "Home" | "End",
+  current: number,
+  active: boolean,
+  count: number,
+): number {
+  if (count <= 0) return 0;
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  if (!active) return key === "ArrowDown" ? 0 : count - 1;
+  const delta = key === "ArrowDown" ? 1 : -1;
+  return (current + delta + count) % count;
+}
+
+export type ViewNameCheck = { ok: true; name: string } | { ok: false; error: string };
+
+/**
+ * Validates a saved-view name for the save/rename dialog: rejects empty names,
+ * case-insensitive duplicates of other views, and unchanged names on rename.
+ */
+export function validateViewName(
+  rawName: string,
+  views: SavedView[],
+  renamingViewId: string | null,
+): ViewNameCheck {
+  const name = rawName.trim().slice(0, 60);
+  const target = renamingViewId ? views.find((v) => v.id === renamingViewId) : undefined;
+
+  if (!name) {
+    return {
+      ok: false,
+      error: renamingViewId
+        ? `Enter a name to rename “${target?.name ?? "this view"}”. A saved view name cannot be empty.`
+        : "Enter a name for this view before confirming.",
+    };
+  }
+
+  const clash = views.find(
+    (v) => v.id !== renamingViewId && v.name.toLowerCase() === name.toLowerCase(),
+  );
+  if (clash && renamingViewId) {
+    return {
+      ok: false,
+      error: `Another saved view is already called “${clash.name}”. Choose a different name.`,
+    };
+  }
+
+  if (target && target.name === name) {
+    return {
+      ok: false,
+      error: `“${name}” is already the name of this view. Change it or cancel.`,
+    };
+  }
+
+  return { ok: true, name };
+}
