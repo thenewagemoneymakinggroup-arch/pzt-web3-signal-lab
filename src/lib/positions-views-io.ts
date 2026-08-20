@@ -12,17 +12,23 @@ type ViewsFile = {
   version: number;
   schemaVersion: number;
   exportedAt: string;
+  /** Ids of pinned views, in the exact order they should appear at the top after import. */
+  pinnedOrder: string[];
   views: SavedView[];
 };
 
 /** Serialises saved views to a portable JSON document that can be moved between devices. */
 export function buildViewsFile(views: SavedView[]): string {
+  // Pinned views are written first, in their current order, so an import restores
+  // favourites (and their ordering) deterministically on any device.
+  const ordered = [...views.filter((v) => v.pinned), ...views.filter((v) => !v.pinned)];
   const payload: ViewsFile = {
     kind: VIEWS_FILE_KIND,
     version: VIEWS_FILE_VERSION,
     schemaVersion: VIEWS_FILE_VERSION,
     exportedAt: new Date().toISOString(),
-    views,
+    pinnedOrder: ordered.filter((v) => v.pinned).map((v) => v.id),
+    views: ordered,
   };
   return JSON.stringify(payload, null, 2);
 }
@@ -60,6 +66,7 @@ const fileSchema = z.object({
   views: z.array(z.unknown()).min(1, "the file contains no views"),
   schemaVersion: z.number().int().positive().optional(),
   version: z.number().int().positive().optional(),
+  pinnedOrder: z.array(z.string()).optional(),
 });
 
 export type ImportProblem = { entry: string; detail: string };
@@ -128,6 +135,8 @@ function migrateLegacyEntry(entry: unknown): unknown {
     search: typeof raw["search"] === "string" ? raw["search"] : "",
     hiddenColumns: Array.isArray(raw["hiddenColumns"]) ? raw["hiddenColumns"] : [],
     columnOrder: Array.isArray(raw["columnOrder"]) ? raw["columnOrder"] : COLUMN_IDS,
+    pinned: raw["pinned"] === true,
+    lastAppliedAt: typeof raw["lastAppliedAt"] === "number" ? raw["lastAppliedAt"] : null,
   };
 }
 
@@ -151,6 +160,7 @@ export function parseViewsFileStrict(text: string): ImportResult {
 
   let entries: unknown[];
   let schemaVersion = VIEWS_FILE_VERSION;
+  let pinnedOrder: string[] | null = null;
   const warnings: string[] = [];
   if (Array.isArray(value)) {
     entries = value;
@@ -164,6 +174,7 @@ export function parseViewsFileStrict(text: string): ImportResult {
       );
     }
     entries = parsed.data.views;
+    pinnedOrder = parsed.data.pinnedOrder ?? null;
     schemaVersion = parsed.data.schemaVersion ?? parsed.data.version ?? 0;
   } else {
     throw new Error("The file must contain a views list or an exported views object.");
@@ -236,6 +247,25 @@ export function parseViewsFileStrict(text: string): ImportResult {
     );
     deduped.push({ ...view, id: newId });
   });
+  // Restore pin state and pinned ordering from the file's pinnedOrder manifest.
+  if (pinnedOrder && pinnedOrder.length > 0) {
+    const rank = new Map(pinnedOrder.map((id, index) => [id, index] as const));
+    deduped.forEach((view) => {
+      if (rank.has(view.id)) view.pinned = true;
+    });
+    deduped.sort((a, b) => {
+      const ra = rank.get(a.id);
+      const rb = rank.get(b.id);
+      if (ra === undefined && rb === undefined) return 0;
+      if (ra === undefined) return 1;
+      if (rb === undefined) return -1;
+      return ra - rb;
+    });
+    warnings.push(
+      `Pinned ordering restored for ${rank.size} favourite view${rank.size === 1 ? "" : "s"}.`,
+    );
+  }
+
   views.length = 0;
   views.push(...deduped);
 
