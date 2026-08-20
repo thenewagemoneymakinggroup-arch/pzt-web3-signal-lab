@@ -1502,10 +1502,16 @@ function PositionsPage() {
                         return;
                       }
                       if (event.key === "Home" || event.key === "End") {
-                        if (visibleViews.length === 0) return;
+                        if (visibleViews.length === 0) {
+                          setStatusMessage(
+                            `No saved views match “${viewSearch}”. Clear the search or save a new view.`,
+                          );
+                          return;
+                        }
                         event.preventDefault();
                         const index = event.key === "Home" ? 0 : visibleViews.length - 1;
                         setViewHighlight(index);
+                        setViewHighlightActive(true);
                         setStatusMessage(
                           `${event.key === "Home" ? "First" : "Last"} matching saved view ${index + 1} of ${visibleViews.length}: “${visibleViews[index]!.name}”. Press Enter to apply it.`,
                         );
@@ -1513,13 +1519,22 @@ function PositionsPage() {
                       }
                       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                         event.preventDefault();
-                        if (visibleViews.length === 0) return;
-                        const next =
-                          (viewHighlight +
-                            (event.key === "ArrowDown" ? 1 : -1) +
-                            visibleViews.length) %
-                          visibleViews.length;
+                        if (visibleViews.length === 0) {
+                          setStatusMessage(
+                            `No saved views match “${viewSearch}”. Nothing to highlight — press Control or Command plus Backspace to clear the search.`,
+                          );
+                          return;
+                        }
+                        const next = !viewHighlightActive
+                          ? event.key === "ArrowDown"
+                            ? 0
+                            : visibleViews.length - 1
+                          : (viewHighlight +
+                              (event.key === "ArrowDown" ? 1 : -1) +
+                              visibleViews.length) %
+                            visibleViews.length;
                         setViewHighlight(next);
+                        setViewHighlightActive(true);
                         setStatusMessage(
                           `Saved view ${next + 1} of ${visibleViews.length}: “${visibleViews[next]!.name}”. Press Enter to apply it.`,
                         );
@@ -1527,12 +1542,21 @@ function PositionsPage() {
                       }
                       if (event.key === "Enter") {
                         event.preventDefault();
-                        const target = visibleViews[viewHighlight] ?? visibleViews[0];
+                        const target = viewHighlightActive
+                          ? visibleViews[viewHighlight]
+                          : undefined;
                         if (target) {
                           setViewsOpen(false);
                           applyView(target.id);
+                        } else {
+                          setStatusMessage(
+                            visibleViews.length === 0
+                              ? `No saved views match “${viewSearch}”. Apply is unavailable.`
+                              : "Apply is unavailable until a saved view is highlighted. Use the Up or Down arrow keys to highlight a view, then press Enter.",
+                          );
                         }
                       }
+
                     }}
                   />
                   {viewSearch ? (
