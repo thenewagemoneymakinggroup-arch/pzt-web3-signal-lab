@@ -737,6 +737,18 @@ function PositionsPage() {
   }, []);
 
 
+  /** Toggles the in-menu shortcuts help panel and announces the new state. */
+  const toggleViewHelp = () => {
+    setViewHelpOpen((open) => {
+      setStatusMessage(
+        open
+          ? "Keyboard shortcuts help hidden. Press Alt plus H to show it again."
+          : "Keyboard shortcuts help shown. Press Alt plus H to hide it.",
+      );
+      return !open;
+    });
+  };
+
   /** Resets the Views menu search and re-announces the matching count. */
   const clearViewSearch = () => {
     setViewSearch("");
