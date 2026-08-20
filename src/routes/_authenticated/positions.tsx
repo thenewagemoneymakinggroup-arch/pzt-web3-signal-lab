@@ -339,7 +339,7 @@ function PositionsPage() {
                 <TableBody>
                   {visible.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={9} className="p-0">
+                      <TableCell colSpan={10} className="p-0">
                         {rows.length === 0 ? (
                           <EmptyState
                             title="No positions yet"
