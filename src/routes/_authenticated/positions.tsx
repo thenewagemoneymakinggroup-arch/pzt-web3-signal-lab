@@ -1957,6 +1957,17 @@ function PositionsPage() {
                   Import views…
                   <span className="text-support ml-auto text-muted-foreground">Alt + I</span>
                 </DropdownMenuItem>
+                <p
+                  className={`text-support mx-2 mb-1 rounded-md border border-dashed px-2 py-2 text-center ${
+                    viewsDropActive
+                      ? "border-gold text-gold"
+                      : "border-border text-muted-foreground"
+                  }`}
+                >
+                  {viewsDropActive
+                    ? "Release to import this file"
+                    : "…or drop a views JSON file anywhere in this menu"}
+                </p>
               </DropdownMenuContent>
 
             </DropdownMenu>
