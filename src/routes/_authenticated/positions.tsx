@@ -503,6 +503,7 @@ function PositionsPage() {
   ) => {
     const restore = () => {
       setPrefs((prev) => ({ ...prev, ...snapshot }));
+      afterRestore?.();
       setStatusMessage(`${undoneMessage} Focus returned to the Views button.`);
       toast.success("Change undone");
       requestAnimationFrame(() => viewsTriggerRef.current?.focus());
