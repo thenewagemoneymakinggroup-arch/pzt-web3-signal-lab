@@ -690,16 +690,17 @@ function PositionsPage() {
         prev.lastAppliedViewName === view.name ? null : prev.lastAppliedViewName,
     }));
     setStatusMessage(
-      `View “${view.name}” deleted.${wasActive ? " Filters and visible columns are no longer bound to a saved view." : ""} Undo is available.`,
+      `View “${view.name}” deleted.${wasActive ? " Filters and visible columns are no longer bound to a saved view." : ""} An undo snackbar is showing — activate Restore, or press Control or Command plus Z, to bring it back.`,
     );
     // The deleted row is gone, so drop any stale highlight in the results list.
     setViewHighlight(0);
     setViewHighlightActive(false);
+    setSelectedViewIds((prev) => prev.filter((v) => v !== id));
     requestAnimationFrame(() => viewsTriggerRef.current?.focus());
 
     offerViewUndo(
       `Deleted view “${view.name}”`,
-      `Deletion undone — saved view “${view.name}” is restored and highlighted in the Views menu.`,
+      `Restored from the undo snackbar — saved view “${view.name}” is back and highlighted in the Views menu.`,
       {
         savedViews: before,
         activeViewId: wasActive ? id : activeViewId,
@@ -710,6 +711,45 @@ function PositionsPage() {
         setViewHighlight(Math.max(0, before.findIndex((v) => v.id === id)));
         setViewHighlightActive(true);
       },
+      "Restore",
+    );
+  };
+
+  /** Bulk-deletes every ticked saved view, with a restore snackbar. */
+  const bulkDeleteViews = () => {
+    const targets = savedViews.filter((v) => selectedViewIds.includes(v.id));
+    if (targets.length === 0) {
+      setStatusMessage("No saved views are selected, so there is nothing to delete.");
+      return;
+    }
+    const before = savedViews;
+    const names = targets.map((v) => `“${v.name}”`).join(", ");
+    const ids = new Set(targets.map((v) => v.id));
+    setPrefs((prev) => ({
+      ...prev,
+      savedViews: prev.savedViews.filter((v) => !ids.has(v.id)),
+      activeViewId: prev.activeViewId && ids.has(prev.activeViewId) ? null : prev.activeViewId,
+      lastAppliedViewName: targets.some((v) => v.name === prev.lastAppliedViewName)
+        ? null
+        : prev.lastAppliedViewName,
+    }));
+    setSelectedViewIds([]);
+    setViewHighlight(0);
+    setViewHighlightActive(false);
+    setStatusMessage(
+      `${targets.length} saved view${targets.length === 1 ? "" : "s"} deleted: ${names}. An undo snackbar is showing — activate Restore to bring them all back.`,
+    );
+    requestAnimationFrame(() => viewsTriggerRef.current?.focus());
+    offerViewUndo(
+      `Deleted ${targets.length} saved view${targets.length === 1 ? "" : "s"}`,
+      `Bulk deletion undone — ${targets.length} saved view${targets.length === 1 ? "" : "s"} restored: ${names}.`,
+      {
+        savedViews: before,
+        activeViewId: prefs.activeViewId,
+        lastAppliedViewName: prefs.lastAppliedViewName,
+      },
+      () => setSelectedViewIds(targets.map((v) => v.id)),
+      "Restore",
     );
   };
 
