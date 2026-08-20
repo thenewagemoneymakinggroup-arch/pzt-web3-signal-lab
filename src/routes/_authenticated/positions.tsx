@@ -1,6 +1,8 @@
+import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { PageContainer } from "@/components/layout/AppShell";
 import {
@@ -12,8 +14,12 @@ import {
   StatCard,
 } from "@/components/common/panels";
 import { PositionFormDialog } from "@/components/positions/PositionFormDialog";
+import { PositionDetailsPanel } from "@/components/positions/PositionDetailsPanel";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
   TableBody,
@@ -60,9 +66,20 @@ function pnl(row: PositionRow) {
   return row.side === "short" ? -delta : delta;
 }
 
+function errorMessage(error: unknown, fallback: string) {
+  return error instanceof Error && error.message ? `${fallback}: ${error.message}` : `${fallback}.`;
+}
+
+type StatusFilter = "all" | "open" | "closed";
+
 function PositionsPage() {
   const fetchPositions = useServerFn(listPositions);
   const queryClient = useQueryClient();
+
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [search, setSearch] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [pendingId, setPendingId] = useState<string | null>(null);
 
   const query = useQuery({
     queryKey: ["positions"],
@@ -74,17 +91,39 @@ function PositionsPage() {
 
   const statusMutation = useMutation({
     mutationFn: (input: { id: string; status: "open" | "closed" }) => toggle({ data: input }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["positions"] }),
-    onError: () => toast.error("Could not update the position"),
+    onMutate: (input) => setPendingId(input.id),
+    onSuccess: async (_data, input) => {
+      toast.success(input.status === "closed" ? "Position closed" : "Position reopened");
+      await queryClient.invalidateQueries({ queryKey: ["positions"] });
+    },
+    onError: (error: unknown, input) => {
+      toast.error(errorMessage(error, "Could not update the position"), {
+        action: {
+          label: "Retry",
+          onClick: () => statusMutation.mutate(input),
+        },
+      });
+    },
+    onSettled: () => setPendingId(null),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (input: { id: string }) => remove({ data: input }),
-    onSuccess: () => {
+    onMutate: (input) => setPendingId(input.id),
+    onSuccess: async (_data, input) => {
       toast.success("Position removed");
-      return queryClient.invalidateQueries({ queryKey: ["positions"] });
+      if (selectedId === input.id) setSelectedId(null);
+      await queryClient.invalidateQueries({ queryKey: ["positions"] });
     },
-    onError: () => toast.error("Could not remove the position"),
+    onError: (error: unknown, input) => {
+      toast.error(errorMessage(error, "Could not remove the position"), {
+        action: {
+          label: "Retry",
+          onClick: () => deleteMutation.mutate(input),
+        },
+      });
+    },
+    onSettled: () => setPendingId(null),
   });
 
   const rows = query.data ?? [];
@@ -94,6 +133,25 @@ function PositionsPage() {
     return total + price * row.size * (row.side === "short" ? -1 : 1);
   }, 0);
   const unrealised = open.reduce((total, row) => total + (pnl(row) ?? 0), 0);
+
+  const term = search.trim().toLowerCase();
+  const visible = useMemo(
+    () =>
+      rows.filter((row) => {
+        if (statusFilter !== "all" && row.status !== statusFilter) return false;
+        if (term === "") return true;
+        return (
+          row.market.toLowerCase().includes(term) ||
+          row.chain.toLowerCase().includes(term) ||
+          row.side.toLowerCase().includes(term) ||
+          (row.notes ?? "").toLowerCase().includes(term)
+        );
+      }),
+    [rows, statusFilter, term],
+  );
+
+  const selected = rows.find((row) => row.id === selectedId) ?? null;
+  const mutating = statusMutation.isPending || deleteMutation.isPending;
 
   return (
     <PageContainer
@@ -111,14 +169,52 @@ function PositionsPage() {
         />
       </div>
 
+      {selected ? (
+        <PositionDetailsPanel position={selected} onClose={() => setSelectedId(null)} />
+      ) : null}
+
       <section aria-labelledby="positions-table" className="min-w-0">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <SectionHeader
             id="positions-table"
             title="Position ledger"
-            description="On small screens this table scrolls inside its own container only."
+            description="Filter by status, search your records, and select a row for a full breakdown."
           />
-          <PositionFormDialog />
+          <div className="flex items-center gap-2">
+            {query.isFetching && !query.isLoading ? (
+              <Loader2 aria-hidden className="size-4 animate-spin text-gold" />
+            ) : null}
+            <PositionFormDialog />
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-end gap-3">
+          <Tabs value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
+            <TabsList aria-label="Filter positions by status">
+              <TabsTrigger value="all">All ({rows.length})</TabsTrigger>
+              <TabsTrigger value="open">Open ({open.length})</TabsTrigger>
+              <TabsTrigger value="closed">Closed ({rows.length - open.length})</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <div className="min-w-0 flex-1 sm:max-w-xs">
+            <Label htmlFor="position-search" className="sr-only">
+              Search positions
+            </Label>
+            <div className="relative">
+              <Search
+                aria-hidden
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                id="position-search"
+                type="search"
+                className="pl-9"
+                placeholder="Search market, chain, notes…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+          </div>
         </div>
 
         <Panel as="div" className="mt-4 p-0">
@@ -127,7 +223,17 @@ function PositionsPage() {
           ) : query.isError ? (
             <ErrorState
               title="Could not load positions"
-              description="Please retry in a moment."
+              description={errorMessage(query.error, "The request failed")}
+              action={
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={query.isFetching}
+                  onClick={() => void query.refetch()}
+                >
+                  {query.isFetching ? "Retrying…" : "Retry"}
+                </Button>
+              }
             />
           ) : (
             <div className="w-full overflow-x-auto">
@@ -146,21 +252,56 @@ function PositionsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {rows.length === 0 ? (
+                  {visible.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={9} className="p-0">
-                        <EmptyState
-                          title="No positions yet"
-                          description="Use “Add position” to record your first entry."
-                        />
+                        {rows.length === 0 ? (
+                          <EmptyState
+                            title="No positions yet"
+                            description="Use “Add position” to record your first entry."
+                          />
+                        ) : (
+                          <EmptyState
+                            title="No matching positions"
+                            description="Try a different search term or status filter."
+                            action={
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setSearch("");
+                                  setStatusFilter("all");
+                                }}
+                              >
+                                Clear filters
+                              </Button>
+                            }
+                          />
+                        )}
                       </TableCell>
                     </TableRow>
                   ) : (
-                    rows.map((row) => {
+                    visible.map((row) => {
                       const value = pnl(row);
+                      const rowBusy = mutating && pendingId === row.id;
                       return (
-                        <TableRow key={row.id}>
-                          <TableCell className="font-medium">{row.market}</TableCell>
+                        <TableRow
+                          key={row.id}
+                          data-state={selectedId === row.id ? "selected" : undefined}
+                          className={rowBusy ? "opacity-60" : undefined}
+                        >
+                          <TableCell className="font-medium">
+                            <button
+                              type="button"
+                              className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                              aria-pressed={selectedId === row.id}
+                              onClick={() =>
+                                setSelectedId((prev) => (prev === row.id ? null : row.id))
+                              }
+                            >
+                              {row.market}
+                            </button>
+                          </TableCell>
                           <TableCell>{row.chain}</TableCell>
                           <TableCell className="capitalize">{row.side}</TableCell>
                           <TableCell>{row.size}</TableCell>
@@ -179,7 +320,7 @@ function PositionsPage() {
                               <Button
                                 size="sm"
                                 variant="outline"
-                                disabled={statusMutation.isPending}
+                                disabled={rowBusy}
                                 onClick={() =>
                                   statusMutation.mutate({
                                     id: row.id,
@@ -187,15 +328,19 @@ function PositionsPage() {
                                   })
                                 }
                               >
-                                {row.status === "open" ? "Close" : "Reopen"}
+                                {rowBusy && statusMutation.isPending
+                                  ? "Saving…"
+                                  : row.status === "open"
+                                    ? "Close"
+                                    : "Reopen"}
                               </Button>
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                disabled={deleteMutation.isPending}
+                                disabled={rowBusy}
                                 onClick={() => deleteMutation.mutate({ id: row.id })}
                               >
-                                Delete
+                                {rowBusy && deleteMutation.isPending ? "Removing…" : "Delete"}
                               </Button>
                             </div>
                           </TableCell>
