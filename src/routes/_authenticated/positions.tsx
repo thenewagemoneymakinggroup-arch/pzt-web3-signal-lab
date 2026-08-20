@@ -598,6 +598,7 @@ function PositionsPage() {
     undoneMessage: string,
     snapshot: Partial<PositionsViewPrefs>,
     afterRestore?: () => void,
+    actionLabel = "Undo",
   ) => {
     const restore = () => {
       setPrefs((prev) => ({ ...prev, ...snapshot }));
@@ -609,8 +610,9 @@ function PositionsPage() {
     registerUndo(`${toastTitle}.`, restore);
     toast.success(toastTitle, {
       description: "Press Control or Command plus Z to undo.",
+      duration: 10_000,
       action: {
-        label: "Undo",
+        label: actionLabel,
         onClick: () => {
           undoRef.current = null;
           restore();
