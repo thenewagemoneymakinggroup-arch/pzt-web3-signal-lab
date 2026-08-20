@@ -44,7 +44,7 @@ function ViewsMenuHarness() {
     <div>
       <div
         ref={contentRef}
-        role="menu"
+        role="group"
         aria-label="Saved views"
         onKeyDown={(event) => {
           if (event.key === "Tab") {
@@ -83,7 +83,7 @@ function ViewsMenuHarness() {
               <button
                 id={`view-option-${view.id}`}
                 type="button"
-                aria-selected={active && index === highlight}
+                aria-current={active && index === highlight ? "true" : undefined}
                 onClick={() => announce(`Applied saved view ${view.name}.`)}
               >
                 {view.name}
@@ -141,7 +141,7 @@ describe("Views menu accessibility", () => {
     await user.keyboard("{End}");
     expect(search).toHaveAttribute("aria-activedescendant", "view-option-v3");
     expect(screen.getByRole("button", { name: "Gold basket" })).toHaveAttribute(
-      "aria-selected",
+      "aria-current",
       "true",
     );
     await user.keyboard("{Home}");
