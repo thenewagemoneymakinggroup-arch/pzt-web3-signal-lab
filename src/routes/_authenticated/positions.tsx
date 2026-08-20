@@ -660,11 +660,42 @@ function PositionsPage() {
     }
   };
 
-  /** Validates a chosen file and stages a confirmation step before anything changes. */
+  /**
+   * Validates a chosen file and stages a confirmation step before anything changes.
+   * Corrupted, empty, oversized, or non-JSON files only produce an aria-live error —
+   * stored saved views are never touched until the confirmation step runs.
+   */
   const stageImport = async (file: File) => {
     setViewsError("");
+    const failImport = (reason: string) => {
+      setPendingImport(null);
+      setViewsError(
+        `Saved views import failed. ${reason} Your existing saved views were not changed.`,
+      );
+      toast.error("Could not import saved views", { description: reason });
+    };
     try {
-      const { views, problems, warnings, schemaVersion } = parseViewsFileStrict(await file.text());
+      if (file.size === 0) {
+        failImport("The file is empty.");
+        return;
+      }
+      if (file.size > 1_000_000) {
+        failImport("The file is larger than 1 MB, which is not a saved views export.");
+        return;
+      }
+      const isJsonName = file.name.toLowerCase().endsWith(".json");
+      if (!isJsonName && file.type && !file.type.includes("json")) {
+        failImport(`“${file.name}” is not a JSON file. Export your views again and retry.`);
+        return;
+      }
+      let text: string;
+      try {
+        text = await file.text();
+      } catch {
+        failImport("The file could not be read. It may be corrupted or unavailable.");
+        return;
+      }
+      const { views, problems, warnings, schemaVersion } = parseViewsFileStrict(text);
       const plan = planImport(savedViews, views);
       setPendingImport({
         fileName: file.name,
