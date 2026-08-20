@@ -1516,6 +1516,19 @@ function PositionsPage() {
                     toggleViewHelp();
                     return;
                   }
+                  // Alt + R opens the rename dialog for the highlighted view.
+                  if (event.altKey && (event.key === "r" || event.key === "R")) {
+                    event.preventDefault();
+                    const highlighted = viewHighlightActive ? visibleViews[viewHighlight] : undefined;
+                    if (!highlighted) {
+                      setStatusMessage(
+                        "Highlight a saved view with the arrow keys before pressing Alt plus R to rename it.",
+                      );
+                      return;
+                    }
+                    startRenameView(highlighted.id);
+                    return;
+                  }
                   // "/" jumps to the search box from anywhere in the menu.
                   if (event.key === "/" && event.target !== viewSearchRef.current) {
                     event.preventDefault();
