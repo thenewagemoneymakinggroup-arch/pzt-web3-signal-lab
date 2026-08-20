@@ -707,6 +707,7 @@ function PositionsPage() {
   const clearViewSearch = () => {
     setViewSearch("");
     setViewHighlight(0);
+    setViewHighlightActive(false);
     setStatusMessage(
       `Views search cleared. ${savedViews.length} saved view${savedViews.length === 1 ? "" : "s"} shown.`,
     );
@@ -717,9 +718,12 @@ function PositionsPage() {
   useEffect(() => {
     if (!viewsOpen) return;
     setViewHighlight(0);
+    setViewHighlightActive(false);
+    setViewHelpOpen(false);
     const frame = requestAnimationFrame(() => viewSearchRef.current?.focus());
     return () => cancelAnimationFrame(frame);
   }, [viewsOpen]);
+
 
   // If the remembered "last applied" view has disappeared, say so and forget it.
   useEffect(() => {
