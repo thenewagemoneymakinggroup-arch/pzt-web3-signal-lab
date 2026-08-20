@@ -262,6 +262,8 @@ function PositionsPage() {
   const savedViewsRef = useRef<SavedView[]>([]);
   const [viewSearch, setViewSearch] = useState("");
   const viewSearchRef = useRef<HTMLInputElement>(null);
+  const viewsContentRef = useRef<HTMLDivElement>(null);
+  const [viewHighlight, setViewHighlight] = useState(0);
   const [viewsError, setViewsError] = useState("");
   const [cycleIndex, setCycleIndex] = useState<number | null>(null);
   const cycleRef = useRef<number | null>(null);
@@ -420,6 +422,11 @@ function PositionsPage() {
       setSavingView(false);
       setRenamingViewId(null);
       setViewName("");
+      setPrefs((prev) => ({
+        ...prev,
+        lastAppliedViewName:
+          prev.lastAppliedViewName === target?.name ? name : prev.lastAppliedViewName,
+      }));
       setStatusMessage(
         `View “${target?.name ?? name}” renamed to “${name}”. Undo is available.`,
       );
@@ -541,6 +548,8 @@ function PositionsPage() {
       ...prev,
       savedViews: prev.savedViews.filter((v) => v.id !== id),
       activeViewId: prev.activeViewId === id ? null : prev.activeViewId,
+      lastAppliedViewName:
+        prev.lastAppliedViewName === view.name ? null : prev.lastAppliedViewName,
     }));
     setStatusMessage(
       `View “${view.name}” deleted.${wasActive ? " Filters and visible columns are no longer bound to a saved view." : ""} Undo is available.`,
@@ -548,7 +557,11 @@ function PositionsPage() {
     offerViewUndo(
       `Deleted view “${view.name}”`,
       `View “${view.name}” restored.`,
-      { savedViews: before, activeViewId: wasActive ? id : activeViewId },
+      {
+        savedViews: before,
+        activeViewId: wasActive ? id : activeViewId,
+        lastAppliedViewName: prefs.lastAppliedViewName,
+      },
     );
   };
 
@@ -678,12 +691,33 @@ function PositionsPage() {
   }, []);
 
 
+  /** Resets the Views menu search and re-announces the matching count. */
+  const clearViewSearch = () => {
+    setViewSearch("");
+    setViewHighlight(0);
+    setStatusMessage(
+      `Views search cleared. ${savedViews.length} saved view${savedViews.length === 1 ? "" : "s"} shown.`,
+    );
+    requestAnimationFrame(() => viewSearchRef.current?.focus());
+  };
+
   // Opening the Views menu (by click or shortcut) puts the caret straight in the search box.
   useEffect(() => {
     if (!viewsOpen) return;
+    setViewHighlight(0);
     const frame = requestAnimationFrame(() => viewSearchRef.current?.focus());
     return () => cancelAnimationFrame(frame);
   }, [viewsOpen]);
+
+  // If the remembered "last applied" view has disappeared, say so and forget it.
+  useEffect(() => {
+    if (!viewsOpen || !prefs.lastAppliedViewName) return;
+    if (savedViews.some((v) => v.name === prefs.lastAppliedViewName)) return;
+    setStatusMessage(
+      `The last applied view “${prefs.lastAppliedViewName}” no longer exists and has been cleared.`,
+    );
+    setPrefs((prev) => ({ ...prev, lastAppliedViewName: null }));
+  }, [viewsOpen, prefs.lastAppliedViewName, savedViews, setPrefs]);
 
   const applySort = (key: SortKey, dir: SortDir) => {
     setPrefs((prev) => ({ ...prev, sortKey: key, sortDir: dir, activeViewId: null }));
