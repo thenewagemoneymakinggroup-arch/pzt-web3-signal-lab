@@ -19,7 +19,9 @@ import {
   Pencil,
   RotateCcw,
   Rows3,
+  HelpCircle,
   Search,
+
   Trash2,
   Upload,
   X,
