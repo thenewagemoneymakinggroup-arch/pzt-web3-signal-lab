@@ -2388,31 +2388,110 @@ function PositionsPage() {
                   >
                     {visibleViews.map((view, viewIndex) => (
                       <li key={view.id} className="flex items-center gap-0.5 px-1">
-                        <DropdownMenuItem
-                          id={`view-option-${view.id}`}
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={selectedViewIds.includes(view.id)}
+                          aria-label={`Select saved view ${view.name} for bulk actions. Shortcut: Alt plus S when highlighted.`}
+                          tabIndex={-1}
                           className={cn(
-                            "min-h-11 min-w-0 flex-1 sm:min-h-9",
-                            "motion-safe:transition-colors motion-reduce:transition-none",
-                            view.name === lastAppliedViewName &&
-                              "text-primary ring-1 ring-inset ring-primary/50",
-                            viewHighlightActive &&
-                              viewIndex === viewHighlight &&
-                              "bg-accent text-accent-foreground",
-                            activeViewId === view.id &&
-                              "border-l-2 border-primary pl-2 font-medium",
+                            "flex size-8 shrink-0 items-center justify-center rounded-md border border-border/60",
+                            "focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none",
+                            selectedViewIds.includes(view.id) && "border-primary text-primary",
                           )}
-                          aria-selected={viewHighlightActive && viewIndex === viewHighlight}
-                          aria-label={`Apply saved view ${view.name}${viewIndex < 9 ? `. Shortcut Alt plus ${viewIndex + 1}` : ""}${view.name === lastAppliedViewName ? ". Last applied view" : ""}${cycleIndex === viewIndex ? ". Currently focused by keyboard cycle" : ""}`}
-                          aria-current={activeViewId === view.id ? "true" : undefined}
-                          onSelect={() => applyView(view.id)}
+                          onClick={(event) => {
+                            event.preventDefault();
+                            toggleViewSelection(view.id);
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key !== "Escape" && event.key !== "Tab")
+                              event.stopPropagation();
+                          }}
                         >
-                          <span className="flex min-w-0 items-center gap-1">
-                            {view.pinned ? (
-                              <Pin aria-hidden className="size-3 shrink-0 text-primary" />
-                            ) : null}
-                            <span className="truncate">{view.name}</span>
-                          </span>
-                        </DropdownMenuItem>
+                          {selectedViewIds.includes(view.id) ? (
+                            <Check aria-hidden className="size-4" />
+                          ) : (
+                            <Square aria-hidden className="size-3 text-muted-foreground" />
+                          )}
+                        </button>
+                        {inlineRenameId === view.id ? (
+                          <>
+                            <Label htmlFor={`view-rename-${view.id}`} className="sr-only">
+                              New name for saved view {view.name}
+                            </Label>
+                            <Input
+                              ref={inlineRenameRef}
+                              id={`view-rename-${view.id}`}
+                              autoFocus
+                              className="h-9 min-w-0 flex-1"
+                              value={inlineRenameValue}
+                              aria-label={`Rename saved view ${view.name}. Press Enter to save the new name or Escape to cancel.`}
+                              onChange={(event) => setInlineRenameValue(event.target.value)}
+                              onKeyDown={(event) => {
+                                if (event.key !== "Tab") event.stopPropagation();
+                                if (event.key === "Enter") {
+                                  event.preventDefault();
+                                  commitInlineRename();
+                                } else if (event.key === "Escape") {
+                                  event.preventDefault();
+                                  cancelInlineRename();
+                                }
+                              }}
+                            />
+                            <button
+                              type="button"
+                              tabIndex={-1}
+                              className="flex size-9 shrink-0 items-center justify-center rounded-md text-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                              aria-label={`Save the new name for saved view ${view.name}`}
+                              onClick={commitInlineRename}
+                              onKeyDown={(event) => {
+                                if (event.key !== "Escape" && event.key !== "Tab")
+                                  event.stopPropagation();
+                              }}
+                            >
+                              <Check aria-hidden className="size-4" />
+                            </button>
+                            <button
+                              type="button"
+                              tabIndex={-1}
+                              className="flex size-9 shrink-0 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                              aria-label={`Cancel renaming saved view ${view.name}`}
+                              onClick={() => cancelInlineRename()}
+                              onKeyDown={(event) => {
+                                if (event.key !== "Escape" && event.key !== "Tab")
+                                  event.stopPropagation();
+                              }}
+                            >
+                              <X aria-hidden className="size-4" />
+                            </button>
+                          </>
+                        ) : (
+                          <DropdownMenuItem
+                            id={`view-option-${view.id}`}
+                            className={cn(
+                              "min-h-11 min-w-0 flex-1 sm:min-h-9",
+                              "motion-safe:transition-colors motion-reduce:transition-none",
+                              view.name === lastAppliedViewName &&
+                                "text-primary ring-1 ring-inset ring-primary/50",
+                              viewHighlightActive &&
+                                viewIndex === viewHighlight &&
+                                "bg-accent text-accent-foreground",
+                              activeViewId === view.id &&
+                                "border-l-2 border-primary pl-2 font-medium",
+                            )}
+                            aria-selected={viewHighlightActive && viewIndex === viewHighlight}
+                            aria-label={`Apply saved view ${view.name}${selectedViewIds.includes(view.id) ? ". Selected for bulk actions" : ""}${viewIndex < 9 ? `. Shortcut Alt plus ${viewIndex + 1}` : ""}${view.name === lastAppliedViewName ? ". Last applied view" : ""}${cycleIndex === viewIndex ? ". Currently focused by keyboard cycle" : ""}`}
+                            aria-current={activeViewId === view.id ? "true" : undefined}
+                            onSelect={() => applyView(view.id)}
+                          >
+                            <span className="flex min-w-0 items-center gap-1">
+                              {view.pinned ? (
+                                <Pin aria-hidden className="size-3 shrink-0 text-primary" />
+                              ) : null}
+                              <span className="truncate">{view.name}</span>
+                            </span>
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuItem
                           className={cn(
                             "min-h-11 min-w-11 shrink-0 justify-center sm:min-h-9 sm:min-w-9",
