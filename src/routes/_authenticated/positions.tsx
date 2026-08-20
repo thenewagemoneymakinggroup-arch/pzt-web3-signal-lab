@@ -179,6 +179,7 @@ function PositionsPage() {
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
   const [exporting, setExporting] = useState(false);
   const detailsRef = useRef<HTMLDivElement>(null);
+  const userSelectedRef = useRef(false);
 
   const setStatusFilter = (value: StatusFilter) =>
     setPrefs((prev) => ({ ...prev, statusFilter: value }));
@@ -314,8 +315,9 @@ function PositionsPage() {
   const selected = rows.find((row) => row.id === selectedId) ?? null;
   const mutating = statusMutation.isPending || deleteMutation.isPending;
 
+  // Focus the panel only after a user selects a row, not on a restored selection.
   useEffect(() => {
-    if (selected) detailsRef.current?.focus();
+    if (selected && userSelectedRef.current) detailsRef.current?.focus();
   }, [selected?.id]);
 
   // Clear a persisted selection whose row no longer exists.
@@ -343,6 +345,7 @@ function PositionsPage() {
       closeDetails();
       return;
     }
+    userSelectedRef.current = true;
     setSelectedId(id);
   };
 
