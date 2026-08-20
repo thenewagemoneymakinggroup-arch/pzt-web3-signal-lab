@@ -1099,7 +1099,7 @@ function PositionsPage() {
                   {savedViews.find((v) => v.id === activeViewId)?.name ?? "Views"}
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuContent align="end" className="w-72">
                 <DropdownMenuLabel>Saved views</DropdownMenuLabel>
                 {savedViews.length === 0 ? (
                   <p className="text-support px-2 py-1.5 text-muted-foreground">
@@ -1108,42 +1108,55 @@ function PositionsPage() {
                 ) : (
                   savedViews.map((view) => (
                     <div key={view.id} className="flex items-center gap-1 px-1">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="min-w-0 flex-1 justify-start"
+                      <DropdownMenuItem
+                        className="min-w-0 flex-1"
                         aria-label={`Apply saved view ${view.name}`}
-                        aria-pressed={activeViewId === view.id}
-                        onClick={() => applyView(view.id)}
+                        aria-current={activeViewId === view.id ? "true" : undefined}
+                        onSelect={() => applyView(view.id)}
                       >
                         <span className="truncate">{view.name}</span>
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="min-h-9 min-w-9 shrink-0"
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        className="min-h-9 min-w-9 shrink-0 justify-center"
+                        aria-label={`Rename saved view ${view.name}`}
+                        onSelect={() => startRenameView(view.id)}
+                      >
+                        <Pencil aria-hidden className="size-4" />
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        className="min-h-9 min-w-9 shrink-0 justify-center"
+                        aria-label={`Duplicate saved view ${view.name}`}
+                        onSelect={(event) => {
+                          event.preventDefault();
+                          duplicateView(view.id);
+                        }}
+                      >
+                        <Copy aria-hidden className="size-4" />
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        className="min-h-9 min-w-9 shrink-0 justify-center"
                         aria-label={`Delete saved view ${view.name}`}
-                        onClick={() => deleteView(view.id)}
+                        onSelect={(event) => {
+                          event.preventDefault();
+                          deleteView(view.id);
+                        }}
                       >
                         <Trash2 aria-hidden className="size-4" />
-                      </Button>
+                      </DropdownMenuItem>
                     </div>
                   ))
                 )}
                 <DropdownMenuSeparator />
-                <div className="px-1 pb-1">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full"
-                    onClick={() => {
-                      setViewName("");
-                      setSavingView(true);
-                    }}
-                  >
-                    Save current view…
-                  </Button>
-                </div>
+                <DropdownMenuItem
+                  aria-label="Save current view"
+                  onSelect={() => {
+                    setRenamingViewId(null);
+                    setViewName("");
+                    setSavingView(true);
+                  }}
+                >
+                  Save current view…
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             <DropdownMenu>
@@ -1157,12 +1170,14 @@ function PositionsPage() {
                 <DropdownMenuLabel>Row density</DropdownMenuLabel>
                 <DropdownMenuCheckboxItem
                   checked={density === "comfortable"}
+                  aria-label="Comfortable row density"
                   onCheckedChange={() => setDensity("comfortable")}
                 >
                   Comfortable
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuCheckboxItem
                   checked={density === "compact"}
+                  aria-label="Compact row density"
                   onCheckedChange={() => setDensity("compact")}
                 >
                   Compact
@@ -1180,52 +1195,74 @@ function PositionsPage() {
                   </span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuContent align="end" className="w-72">
                 <DropdownMenuLabel>Visible fields &amp; order</DropdownMenuLabel>
                 {columnOrder.map((id, index) => (
                   <div key={id} className="flex items-center gap-1 pr-1">
                     <DropdownMenuCheckboxItem
                       className="min-w-0 flex-1"
                       checked={shows(id)}
+                      aria-label={`${labelOf(id)} column, position ${index + 1} of ${columnOrder.length}. Alt plus arrow up or down reorders.`}
                       onSelect={(event) => event.preventDefault()}
                       onCheckedChange={(checked) => toggleColumn(id, checked === true)}
+                      onKeyDown={(event) => {
+                        if (!event.altKey) return;
+                        if (event.key === "ArrowUp") {
+                          event.preventDefault();
+                          nudgeColumn(id, -1);
+                        } else if (event.key === "ArrowDown") {
+                          event.preventDefault();
+                          nudgeColumn(id, 1);
+                        }
+                      }}
                     >
                       {labelOf(id)}
                     </DropdownMenuCheckboxItem>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="min-h-9 min-w-9 shrink-0"
+                    <DropdownMenuItem
+                      className="min-h-9 min-w-9 shrink-0 justify-center"
+                      data-col-move={`${id}:-1`}
                       disabled={index === 0}
                       aria-label={`Move ${labelOf(id)} column earlier`}
-                      onClick={(event) => {
+                      onSelect={(event) => {
                         event.preventDefault();
                         nudgeColumn(id, -1);
                       }}
                     >
                       <ChevronUp aria-hidden className="size-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="min-h-9 min-w-9 shrink-0"
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="min-h-9 min-w-9 shrink-0 justify-center"
+                      data-col-move={`${id}:1`}
                       disabled={index === columnOrder.length - 1}
                       aria-label={`Move ${labelOf(id)} column later`}
-                      onClick={(event) => {
+                      onSelect={(event) => {
                         event.preventDefault();
                         nudgeColumn(id, 1);
                       }}
                     >
                       <ChevronDown aria-hidden className="size-4" />
-                    </Button>
+                    </DropdownMenuItem>
                   </div>
                 ))}
                 <DropdownMenuSeparator />
-                <DropdownMenuCheckboxItem checked={false} onCheckedChange={() => resetColumns()}>
-                  Reset to defaults
-                </DropdownMenuCheckboxItem>
+                <DropdownMenuItem
+                  aria-label="Reset visible columns and column order to defaults"
+                  onSelect={() => resetColumns()}
+                >
+                  Reset columns
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label="Reset table to defaults: filters, sort order, visible columns, column order, and row density"
+              onClick={resetLayout}
+            >
+              <RotateCcw aria-hidden className="size-4" />
+              Reset
+            </Button>
+
             <PositionFormDialog />
 
           </div>
