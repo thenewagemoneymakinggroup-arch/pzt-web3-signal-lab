@@ -13,12 +13,14 @@ import {
   Columns3,
   Copy,
   Download,
+  FileDown,
   Loader2,
   Pencil,
   RotateCcw,
   Rows3,
   Search,
   Trash2,
+  Upload,
 
 } from "lucide-react";
 
@@ -1294,6 +1296,18 @@ function PositionsPage() {
               </DropdownMenuContent>
 
             </DropdownMenu>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="sr-only"
+              aria-label="Import saved views from a JSON file"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void importViews(file);
+              }}
+            />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button size="sm" variant="outline" aria-label="Row density">
