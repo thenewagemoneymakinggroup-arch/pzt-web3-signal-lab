@@ -321,7 +321,7 @@ function PositionsPage() {
             />
           ) : (
             <div className="w-full overflow-x-auto">
-              <Table className="min-w-[46rem]">
+              <Table className="min-w-[54rem]">
                 <TableHeader>
                   <TableRow>
                     {sortHead("market")}
