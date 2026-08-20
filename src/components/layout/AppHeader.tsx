@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { WalletButton } from "@/components/wallet/WalletButton";
 import { MobileNavMenu } from "@/components/layout/MobileNavMenu";
+import { AuthButton } from "@/components/auth/AuthButton";
 
 export function AppHeader() {
   return (
