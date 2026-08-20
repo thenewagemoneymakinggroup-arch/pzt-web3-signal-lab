@@ -7,11 +7,17 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  Bookmark,
+  ChevronDown,
+  ChevronUp,
   Columns3,
   Download,
   Loader2,
+  Rows3,
   Search,
+  Trash2,
 } from "lucide-react";
+
 import { toast } from "sonner";
 import { PageContainer } from "@/components/layout/AppShell";
 import {
@@ -49,9 +55,19 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   DEFAULT_HIDDEN_COLUMNS,
+  moveColumn,
+  orderColumns,
   POSITION_COLUMNS,
   type ColumnId,
 } from "@/lib/positions-columns";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -77,10 +93,13 @@ import {
 import { buildPositionsCsv, downloadCsv } from "@/lib/positions-csv";
 import {
   usePositionsViewPrefs,
+  type Density,
+  type SavedView,
   type SortDir,
   type SortKey,
   type StatusFilter,
 } from "@/lib/positions-view-prefs";
+
 
 export const Route = createFileRoute("/_authenticated/positions")({
   head: () => ({
@@ -192,7 +211,9 @@ function PositionsPage() {
   const { prefs, setPrefs, hydrated } = usePositionsViewPrefs();
   const { sortKey, sortDir, statusFilter } = prefs;
   const search = prefs.search;
-  const setSearch = (value: string) => setPrefs((prev) => ({ ...prev, search: value }));
+  const setSearch = (value: string) =>
+    setPrefs((prev) => ({ ...prev, search: value, activeViewId: null }));
+
   const selectedId = prefs.selectedId;
   const setSelectedId = (value: string | null) =>
     setPrefs((prev) => ({ ...prev, selectedId: value }));
@@ -210,24 +231,99 @@ function PositionsPage() {
   const [isDesktop, setIsDesktop] = useState(false);
   const detailsRef = useRef<HTMLDivElement>(null);
   const userSelectedRef = useRef(false);
+  const [savingView, setSavingView] = useState(false);
+  const [viewName, setViewName] = useState("");
 
   const setStatusFilter = (value: StatusFilter) =>
-    setPrefs((prev) => ({ ...prev, statusFilter: value }));
+    setPrefs((prev) => ({ ...prev, statusFilter: value, activeViewId: null }));
 
   const hiddenColumns = prefs.hiddenColumns;
   const shows = (id: ColumnId) => !hiddenColumns.includes(id);
   const toggleColumn = (id: ColumnId, visible: boolean) =>
     setPrefs((prev) => ({
       ...prev,
+      activeViewId: null,
       hiddenColumns: visible
         ? prev.hiddenColumns.filter((c) => c !== id)
         : [...prev.hiddenColumns.filter((c) => c !== id), id],
     }));
   const resetColumns = () =>
-    setPrefs((prev) => ({ ...prev, hiddenColumns: DEFAULT_HIDDEN_COLUMNS }));
+    setPrefs((prev) => ({
+      ...prev,
+      hiddenColumns: DEFAULT_HIDDEN_COLUMNS,
+      columnOrder: orderColumns([]),
+      activeViewId: null,
+    }));
+
+  const columnOrder = orderColumns(prefs.columnOrder);
+  const nudgeColumn = (id: ColumnId, delta: -1 | 1) =>
+    setPrefs((prev) => ({
+      ...prev,
+      columnOrder: moveColumn(orderColumns(prev.columnOrder), id, delta),
+      activeViewId: null,
+    }));
+
+  const density = prefs.density;
+  const setDensity = (value: Density) => setPrefs((prev) => ({ ...prev, density: value }));
+  const cellPad = density === "compact" ? "py-1.5" : "py-3";
+
+  const savedViews = prefs.savedViews;
+  const activeViewId = prefs.activeViewId;
+
+  const saveCurrentView = () => {
+    const name = viewName.trim().slice(0, 60);
+    if (!name) return;
+    const id = `view-${Date.now().toString(36)}`;
+    const view: SavedView = {
+      id,
+      name,
+      sortKey: prefs.sortKey,
+      sortDir: prefs.sortDir,
+      statusFilter: prefs.statusFilter,
+      search: prefs.search,
+      hiddenColumns: prefs.hiddenColumns,
+      columnOrder: orderColumns(prefs.columnOrder),
+    };
+    setPrefs((prev) => ({
+      ...prev,
+      savedViews: [...prev.savedViews.filter((v) => v.name !== name), view].slice(-25),
+      activeViewId: id,
+    }));
+    setSavingView(false);
+    setViewName("");
+    setStatusMessage(`View “${name}” saved.`);
+    toast.success(`Saved view “${name}”`);
+  };
+
+  const applyView = (id: string) => {
+    const view = savedViews.find((v) => v.id === id);
+    if (!view) return;
+    setPrefs((prev) => ({
+      ...prev,
+      sortKey: view.sortKey,
+      sortDir: view.sortDir,
+      statusFilter: view.statusFilter,
+      search: view.search,
+      hiddenColumns: view.hiddenColumns,
+      columnOrder: orderColumns(view.columnOrder),
+      activeViewId: view.id,
+    }));
+    setStatusMessage(`View “${view.name}” applied.`);
+  };
+
+  const deleteView = (id: string) => {
+    const view = savedViews.find((v) => v.id === id);
+    setPrefs((prev) => ({
+      ...prev,
+      savedViews: prev.savedViews.filter((v) => v.id !== id),
+      activeViewId: prev.activeViewId === id ? null : prev.activeViewId,
+    }));
+    if (view) setStatusMessage(`View “${view.name}” deleted.`);
+  };
+
 
   const applySort = (key: SortKey, dir: SortDir) => {
-    setPrefs((prev) => ({ ...prev, sortKey: key, sortDir: dir }));
+    setPrefs((prev) => ({ ...prev, sortKey: key, sortDir: dir, activeViewId: null }));
     const column = SORT_COLUMNS.find((c) => c.key === key)!;
     setSortAnnouncement(
       `Sorted by ${column.label}, ${dir === "asc" ? "ascending" : "descending"}.`,
@@ -467,6 +563,17 @@ function PositionsPage() {
     setSelectedId(id);
   };
 
+  /** Enter/Space always opens the panel and moves focus into it (never closes). */
+  const openRowDetails = (id: string) => {
+    userSelectedRef.current = true;
+    if (selectedId === id) {
+      detailsRef.current?.focus();
+      return;
+    }
+    setSelectedId(id);
+  };
+
+
   const confirmCopy = confirm ? CONFIRM_COPY[confirm.kind] : null;
 
   const runConfirmed = () => {
@@ -562,41 +669,41 @@ function PositionsPage() {
     if (index >= 0) rowVirtualizer.scrollToIndex(index, { align: "center" });
   }, [virtualized, selectedId, visible.length]);
 
-  const shownColumns = POSITION_COLUMNS.filter((column) => shows(column.id));
+  const shownColumns = columnOrder.filter((id) => shows(id));
   const columnCount = shownColumns.length + 2;
+  const labelOf = (id: ColumnId) => POSITION_COLUMNS.find((c) => c.id === id)!.label;
 
-  const rowActions = (row: PositionRow, rowBusy: boolean) => (
-    <>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={rowBusy}
-        onClick={() =>
-          setConfirm({
-            kind: row.status === "open" ? "close" : "reopen",
-            id: row.id,
-            market: row.market,
-          })
-        }
-      >
-        {rowBusy && statusMutation.isPending
-          ? "Saving…"
-          : row.status === "open"
-            ? "Close"
-            : "Reopen"}
-        <span className="sr-only"> {row.market}</span>
-      </Button>
-      <Button
-        size="sm"
-        variant="ghost"
-        disabled={rowBusy}
-        onClick={() => setConfirm({ kind: "delete", id: row.id, market: row.market })}
-      >
-        {rowBusy && deleteMutation.isPending ? "Removing…" : "Delete"}
-        <span className="sr-only"> {row.market}</span>
-      </Button>
-    </>
-  );
+  const rowActions = (row: PositionRow, rowBusy: boolean) => {
+    const statusAction = row.status === "open" ? "Close" : "Reopen";
+    return (
+      <>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={rowBusy}
+          aria-label={`${statusAction} position ${row.market} on ${row.chain}`}
+          onClick={() =>
+            setConfirm({
+              kind: row.status === "open" ? "close" : "reopen",
+              id: row.id,
+              market: row.market,
+            })
+          }
+        >
+          {rowBusy && statusMutation.isPending ? "Saving…" : statusAction}
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={rowBusy}
+          aria-label={`Delete position ${row.market} on ${row.chain}`}
+          onClick={() => setConfirm({ kind: "delete", id: row.id, market: row.market })}
+        >
+          {rowBusy && deleteMutation.isPending ? "Removing…" : "Delete"}
+        </Button>
+      </>
+    );
+  };
 
   const rowTrigger = (row: PositionRow, isSelected: boolean, className: string) => (
     <button
@@ -605,25 +712,60 @@ function PositionsPage() {
       aria-expanded={isSelected}
       aria-current={isSelected ? "true" : undefined}
       aria-controls={isSelected ? "position-details" : undefined}
+      aria-label={`${row.market} on ${row.chain}${
+        isSelected ? " — selected. Press Enter to move focus into the details panel." : " — open details panel"
+      }`}
       className={className}
       onClick={() => selectRow(row.id)}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" && event.key !== " " && event.key !== "Spacebar") return;
+        // Enter/Space opens the panel and moves focus into it rather than toggling it shut.
+        event.preventDefault();
+        openRowDetails(row.id);
+        if (selectedId === row.id) return;
+        requestAnimationFrame(() => detailsRef.current?.focus());
+      }}
     >
       {row.market}
-      <span className="sr-only">
-        {isSelected ? " — selected, hide details" : " — show details"}
-      </span>
     </button>
   );
 
-  const renderCard = (row: PositionRow) => {
+  const cellContent = (row: PositionRow, id: ColumnId) => {
     const value = pnl(row);
+    switch (id) {
+      case "chain":
+        return row.chain;
+      case "side":
+        return <span className="capitalize">{row.side}</span>;
+      case "size":
+        return row.size;
+      case "entry_price":
+        return money(row.entry_price);
+      case "current_price":
+        return row.current_price == null ? "—" : money(row.current_price);
+      case "pnl":
+        return value == null ? "—" : money(value);
+      case "created_at":
+        return shortDate(row.created_at);
+      case "status":
+        return (
+          <Badge variant={row.status === "open" ? "default" : "secondary"}>{row.status}</Badge>
+        );
+      case "notes":
+        return row.notes ?? "—";
+    }
+  };
+
+  const NUMERIC_COLUMNS: ColumnId[] = ["size", "entry_price", "current_price", "pnl"];
+
+  const renderCard = (row: PositionRow) => {
     const rowBusy = mutating && pendingId === row.id;
     const isSelected = selectedId === row.id;
     return (
       <li
         key={row.id}
         aria-current={isSelected ? "true" : undefined}
-        className={`p-4 ${rowBusy ? "opacity-60" : ""} ${
+        className={`${density === "compact" ? "p-3" : "p-4"} ${rowBusy ? "opacity-60" : ""} ${
           isSelected ? "border-l-2 border-gold bg-gold/10" : "border-l-2 border-transparent"
         }`}
       >
@@ -636,12 +778,6 @@ function PositionsPage() {
                 isSelected ? "text-gold" : ""
               }`,
             )}
-            <p className="text-support mt-1 truncate text-muted-foreground">
-              {shows("chain") ? row.chain : null}
-              {shows("chain") && shows("side") ? " · " : null}
-              {shows("side") ? <span className="capitalize">{row.side}</span> : null}
-              {shows("created_at") ? ` · ${shortDate(row.created_at)}` : null}
-            </p>
           </div>
           {shows("status") ? (
             <Badge variant={row.status === "open" ? "default" : "secondary"} className="shrink-0">
@@ -650,46 +786,36 @@ function PositionsPage() {
           ) : null}
         </div>
 
-        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 min-[420px]:grid-cols-4">
-          {shows("size") ? (
-            <div className="min-w-0">
-              <dt className="text-support text-muted-foreground">Size</dt>
-              <dd className="tabular-nums">{row.size}</dd>
-            </div>
-          ) : null}
-          {shows("entry_price") ? (
-            <div className="min-w-0">
-              <dt className="text-support text-muted-foreground">Entry</dt>
-              <dd className="truncate tabular-nums">{money(row.entry_price)}</dd>
-            </div>
-          ) : null}
-          {shows("current_price") ? (
-            <div className="min-w-0">
-              <dt className="text-support text-muted-foreground">Current</dt>
-              <dd className="truncate tabular-nums">
-                {row.current_price == null ? "—" : money(row.current_price)}
-              </dd>
-            </div>
-          ) : null}
-          {shows("pnl") ? (
-            <div className="min-w-0">
-              <dt className="text-support text-muted-foreground">P/L</dt>
-              <dd className="truncate tabular-nums">{value == null ? "—" : money(value)}</dd>
-            </div>
-          ) : null}
+        <dl
+          className={`grid grid-cols-2 gap-x-4 min-[420px]:grid-cols-4 ${
+            density === "compact" ? "mt-2 gap-y-1" : "mt-3 gap-y-2"
+          }`}
+        >
+          {shownColumns
+            .filter((id) => id !== "status" && (id !== "notes" || row.notes))
+            .map((id) => (
+              <div key={id} className="min-w-0">
+                <dt className="text-support text-muted-foreground">{labelOf(id)}</dt>
+                <dd
+                  className={`truncate ${NUMERIC_COLUMNS.includes(id) ? "tabular-nums" : ""}`}
+                >
+                  {cellContent(row, id)}
+                </dd>
+              </div>
+            ))}
         </dl>
 
-        {shows("notes") && row.notes ? (
-          <p className="text-support mt-2 line-clamp-2 text-muted-foreground">{row.notes}</p>
-        ) : null}
-
-        <div className="mt-3 flex flex-wrap gap-2">{rowActions(row, rowBusy)}</div>
+        <div
+          className={`flex flex-wrap gap-2 ${density === "compact" ? "mt-2" : "mt-3"}`}
+        >
+          {rowActions(row, rowBusy)}
+        </div>
       </li>
     );
   };
 
+
   const renderTableRow = (row: PositionRow) => {
-    const value = pnl(row);
     const rowBusy = mutating && pendingId === row.id;
     const isSelected = selectedId === row.id;
     return (
@@ -699,7 +825,7 @@ function PositionsPage() {
         aria-current={isSelected ? "true" : undefined}
         className={`${rowBusy ? "opacity-60" : ""} ${isSelected ? "bg-gold/10" : ""}`}
       >
-        <TableCell className="font-medium">
+        <TableCell className={`font-medium ${cellPad}`}>
           {rowTrigger(
             row,
             isSelected,
@@ -708,43 +834,25 @@ function PositionsPage() {
             }`,
           )}
         </TableCell>
-        {shows("chain") ? <TableCell>{row.chain}</TableCell> : null}
-        {shows("side") ? <TableCell className="capitalize">{row.side}</TableCell> : null}
-        {shows("size") ? (
-          <TableCell className="text-right tabular-nums">{row.size}</TableCell>
-        ) : null}
-        {shows("entry_price") ? (
-          <TableCell className="text-right tabular-nums">{money(row.entry_price)}</TableCell>
-        ) : null}
-        {shows("current_price") ? (
-          <TableCell className="text-right tabular-nums">
-            {row.current_price == null ? "—" : money(row.current_price)}
+        {shownColumns.map((id) => (
+          <TableCell
+            key={id}
+            className={`${cellPad} ${
+              NUMERIC_COLUMNS.includes(id) ? "text-right tabular-nums" : ""
+            } ${id === "created_at" ? "whitespace-nowrap" : ""} ${
+              id === "notes" ? "max-w-[16rem] truncate text-muted-foreground" : ""
+            }`}
+          >
+            {cellContent(row, id)}
           </TableCell>
-        ) : null}
-        {shows("pnl") ? (
-          <TableCell className="text-right tabular-nums">
-            {value == null ? "—" : money(value)}
-          </TableCell>
-        ) : null}
-        {shows("created_at") ? (
-          <TableCell className="whitespace-nowrap">{shortDate(row.created_at)}</TableCell>
-        ) : null}
-        {shows("status") ? (
-          <TableCell>
-            <Badge variant={row.status === "open" ? "default" : "secondary"}>{row.status}</Badge>
-          </TableCell>
-        ) : null}
-        {shows("notes") ? (
-          <TableCell className="max-w-[16rem] truncate text-muted-foreground">
-            {row.notes ?? "—"}
-          </TableCell>
-        ) : null}
-        <TableCell className="text-right">
+        ))}
+        <TableCell className={`text-right ${cellPad}`}>
           <div className="flex justify-end gap-2">{rowActions(row, rowBusy)}</div>
         </TableCell>
       </TableRow>
     );
   };
+
 
   const sortHead = (key: SortKey) => {
     const column = SORT_COLUMNS.find((c) => c.key === key)!;
@@ -874,25 +982,131 @@ function PositionsPage() {
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline" aria-label="Saved views">
+                  <Bookmark aria-hidden className="size-4" />
+                  {savedViews.find((v) => v.id === activeViewId)?.name ?? "Views"}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64">
+                <DropdownMenuLabel>Saved views</DropdownMenuLabel>
+                {savedViews.length === 0 ? (
+                  <p className="text-support px-2 py-1.5 text-muted-foreground">
+                    No saved views yet.
+                  </p>
+                ) : (
+                  savedViews.map((view) => (
+                    <div key={view.id} className="flex items-center gap-1 px-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="min-w-0 flex-1 justify-start"
+                        aria-label={`Apply saved view ${view.name}`}
+                        aria-pressed={activeViewId === view.id}
+                        onClick={() => applyView(view.id)}
+                      >
+                        <span className="truncate">{view.name}</span>
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="min-h-9 min-w-9 shrink-0"
+                        aria-label={`Delete saved view ${view.name}`}
+                        onClick={() => deleteView(view.id)}
+                      >
+                        <Trash2 aria-hidden className="size-4" />
+                      </Button>
+                    </div>
+                  ))
+                )}
+                <DropdownMenuSeparator />
+                <div className="px-1 pb-1">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => {
+                      setViewName("");
+                      setSavingView(true);
+                    }}
+                  >
+                    Save current view…
+                  </Button>
+                </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline" aria-label="Row density">
+                  <Rows3 aria-hidden className="size-4" />
+                  {density === "compact" ? "Compact" : "Comfortable"}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuLabel>Row density</DropdownMenuLabel>
+                <DropdownMenuCheckboxItem
+                  checked={density === "comfortable"}
+                  onCheckedChange={() => setDensity("comfortable")}
+                >
+                  Comfortable
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={density === "compact"}
+                  onCheckedChange={() => setDensity("compact")}
+                >
+                  Compact
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
                 <Button size="sm" variant="outline">
                   <Columns3 aria-hidden className="size-4" />
                   Columns
                   <span className="sr-only">
                     {" "}
-                    — choose which position fields are visible
+                    — choose which position fields are visible and their order
                   </span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-52">
-                <DropdownMenuLabel>Visible fields</DropdownMenuLabel>
-                {POSITION_COLUMNS.map((column) => (
-                  <DropdownMenuCheckboxItem
-                    key={column.id}
-                    checked={shows(column.id)}
-                    onCheckedChange={(checked) => toggleColumn(column.id, checked === true)}
-                  >
-                    {column.label}
-                  </DropdownMenuCheckboxItem>
+              <DropdownMenuContent align="end" className="w-64">
+                <DropdownMenuLabel>Visible fields &amp; order</DropdownMenuLabel>
+                {columnOrder.map((id, index) => (
+                  <div key={id} className="flex items-center gap-1 pr-1">
+                    <DropdownMenuCheckboxItem
+                      className="min-w-0 flex-1"
+                      checked={shows(id)}
+                      onSelect={(event) => event.preventDefault()}
+                      onCheckedChange={(checked) => toggleColumn(id, checked === true)}
+                    >
+                      {labelOf(id)}
+                    </DropdownMenuCheckboxItem>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="min-h-9 min-w-9 shrink-0"
+                      disabled={index === 0}
+                      aria-label={`Move ${labelOf(id)} column earlier`}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        nudgeColumn(id, -1);
+                      }}
+                    >
+                      <ChevronUp aria-hidden className="size-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="min-h-9 min-w-9 shrink-0"
+                      disabled={index === columnOrder.length - 1}
+                      aria-label={`Move ${labelOf(id)} column later`}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        nudgeColumn(id, 1);
+                      }}
+                    >
+                      <ChevronDown aria-hidden className="size-4" />
+                    </Button>
+                  </div>
                 ))}
                 <DropdownMenuSeparator />
                 <DropdownMenuCheckboxItem checked={false} onCheckedChange={() => resetColumns()}>
@@ -901,6 +1115,7 @@ function PositionsPage() {
               </DropdownMenuContent>
             </DropdownMenu>
             <PositionFormDialog />
+
           </div>
         </div>
 
@@ -1026,19 +1241,19 @@ function PositionsPage() {
                   <TableHeader>
                     <TableRow>
                       {sortHead("market")}
-                      {shows("chain") ? <TableHead>Chain</TableHead> : null}
-                      {shows("side") ? <TableHead>Side</TableHead> : null}
-                      {shows("size") ? sortHead("size") : null}
-                      {shows("entry_price") ? (
-                        <TableHead className="text-right">Entry</TableHead>
-                      ) : null}
-                      {shows("current_price") ? (
-                        <TableHead className="text-right">Current</TableHead>
-                      ) : null}
-                      {shows("pnl") ? sortHead("pnl") : null}
-                      {shows("created_at") ? sortHead("created_at") : null}
-                      {shows("status") ? sortHead("status") : null}
-                      {shows("notes") ? <TableHead>Notes</TableHead> : null}
+                      {shownColumns.map((id) =>
+                        SORT_COLUMNS.some((c) => c.key === id) ? (
+                          sortHead(id as SortKey)
+                        ) : (
+                          <TableHead
+                            key={id}
+                            className={NUMERIC_COLUMNS.includes(id) ? "text-right" : undefined}
+                          >
+                            {labelOf(id)}
+                          </TableHead>
+                        ),
+                      )}
+
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -1093,6 +1308,45 @@ function PositionsPage() {
           ) : null}
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={savingView} onOpenChange={setSavingView}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Save this view</DialogTitle>
+            <DialogDescription>
+              Stores the current status filter, search, sort order, and visible columns under a name
+              you can switch back to instantly.
+            </DialogDescription>
+          </DialogHeader>
+          <div>
+            <Label htmlFor="view-name">View name</Label>
+            <Input
+              id="view-name"
+              className="mt-1"
+              autoFocus
+              maxLength={60}
+              value={viewName}
+              placeholder="e.g. Open longs by P/L"
+              onChange={(event) => setViewName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  saveCurrentView();
+                }
+              }}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSavingView(false)}>
+              Cancel
+            </Button>
+            <Button disabled={viewName.trim() === ""} onClick={saveCurrentView}>
+              Save view
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
     </PageContainer>
   );
 }
