@@ -2279,9 +2279,8 @@ function PositionsPage() {
             const target = savedViews.find((v) => v.id === renamingViewId);
             if (target) {
               setStatusMessage(
-                `Rename cancelled. Saved view “${target.name}” keeps its name. Focus returned to the Views button.`,
+                `Rename cancelled. Saved view “${target.name}” keeps its name. Focus returned to the saved view.`,
               );
-              requestAnimationFrame(() => viewsTriggerRef.current?.focus());
             }
             setRenamingViewId(null);
             setViewNameError("");
@@ -2289,7 +2288,14 @@ function PositionsPage() {
         }}
 
       >
-        <DialogContent>
+        <DialogContent
+          // Radix traps focus inside the dialog while open; on close we send focus
+          // back to the saved view row it was opened from, or the Views button.
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            restoreRenameFocus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>{renamingViewId ? "Rename this view" : "Save this view"}</DialogTitle>
             <DialogDescription>
