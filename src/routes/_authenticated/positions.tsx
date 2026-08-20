@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -251,7 +251,20 @@ function PositionsPage() {
   const restoredScrollRef = useRef(false);
   const exportButtonRef = useRef<HTMLButtonElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [statusMessage, setStatusMessage] = useState("");
+  const [statusMessage, setStatusMessageRaw] = useState("");
+  const lastStatusRef = useRef<{ text: string; at: number }>({ text: "", at: 0 });
+  /**
+   * Announces a message in the aria-live region, de-duplicating identical
+   * messages fired within the same user action (e.g. an apply handler that also
+   * runs a highlight/undo announcement) so screen readers never repeat them.
+   */
+  const setStatusMessage = useCallback((text: string) => {
+    const now = Date.now();
+    const last = lastStatusRef.current;
+    if (text === last.text && now - last.at < 1200) return;
+    lastStatusRef.current = { text, at: now };
+    setStatusMessageRaw(text);
+  }, []);
   const [isDesktop, setIsDesktop] = useState(false);
   const detailsRef = useRef<HTMLDivElement>(null);
   const userSelectedRef = useRef(false);
@@ -421,16 +434,28 @@ function PositionsPage() {
 
   const saveCurrentView = () => {
     const name = viewName.trim().slice(0, 60);
+    const target = renamingViewId ? savedViews.find((v) => v.id === renamingViewId) : undefined;
     if (!name) {
-      setViewNameError("Enter a name for this view before confirming.");
-      setStatusMessage("Enter a name for this view before confirming.");
+      const message = renamingViewId
+        ? `Enter a name to rename “${target?.name ?? "this view"}”. A saved view name cannot be empty.`
+        : "Enter a name for this view before confirming.";
+      setViewNameError(message);
+      setStatusMessage(message);
       return;
     }
 
     if (renamingViewId) {
-      const target = savedViews.find((v) => v.id === renamingViewId);
-      if (savedViews.some((v) => v.name === name && v.id !== renamingViewId)) {
-        const message = `Another saved view is already called “${name}”. Choose a different name.`;
+      const clash = savedViews.find(
+        (v) => v.id !== renamingViewId && v.name.toLowerCase() === name.toLowerCase(),
+      );
+      if (clash) {
+        const message = `Another saved view is already called “${clash.name}”. Choose a different name.`;
+        setViewNameError(message);
+        setStatusMessage(message);
+        return;
+      }
+      if (target && target.name === name) {
+        const message = `“${name}” is already the name of this view. Change it or cancel.`;
         setViewNameError(message);
         setStatusMessage(message);
         return;
@@ -1491,6 +1516,19 @@ function PositionsPage() {
                     toggleViewHelp();
                     return;
                   }
+                  // Alt + R opens the rename dialog for the highlighted view.
+                  if (event.altKey && (event.key === "r" || event.key === "R")) {
+                    event.preventDefault();
+                    const highlighted = viewHighlightActive ? visibleViews[viewHighlight] : undefined;
+                    if (!highlighted) {
+                      setStatusMessage(
+                        "Highlight a saved view with the arrow keys before pressing Alt plus R to rename it.",
+                      );
+                      return;
+                    }
+                    startRenameView(highlighted.id);
+                    return;
+                  }
                   // "/" jumps to the search box from anywhere in the menu.
                   if (event.key === "/" && event.target !== viewSearchRef.current) {
                     event.preventDefault();
@@ -1690,6 +1728,10 @@ function PositionsPage() {
                       <div className="flex justify-between gap-2">
                         <dt>Toggle this help</dt>
                         <dd className="text-foreground">Alt + H</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt>Rename highlighted</dt>
+                        <dd className="text-foreground">Alt + R</dd>
                       </div>
                       <div className="flex justify-between gap-2">
                         <dt>Apply view 1–9</dt>
