@@ -1,16 +1,17 @@
 import type { PositionRow } from "@/lib/positions.functions";
 
+/** Human-readable column headers, in export order. */
 const HEADERS = [
-  "market",
-  "chain",
-  "side",
-  "size",
-  "entry_price",
-  "current_price",
-  "unrealised_pnl",
-  "status",
-  "opened_at",
-  "notes",
+  "Status",
+  "Symbol",
+  "Chain",
+  "Side",
+  "Size",
+  "Entry Price (USD)",
+  "Current Price (USD)",
+  "Unrealised P/L (USD)",
+  "Open Date",
+  "Notes",
 ] as const;
 
 function unrealised(row: PositionRow) {
@@ -19,10 +20,26 @@ function unrealised(row: PositionRow) {
   return row.side === "short" ? -delta : delta;
 }
 
-function cell(value: string | number | null) {
-  if (value == null) return "";
-  const text = String(value);
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+/** Fixed 2-decimal plain numbers (no thousands separators) so spreadsheets parse them. */
+function num(value: number | null | undefined, digits = 2) {
+  if (value == null || Number.isNaN(value)) return "";
+  return value.toFixed(digits);
+}
+
+/** ISO calendar date (YYYY-MM-DD) — sortable and locale-independent. */
+function date(value: string) {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return parsed.toISOString().slice(0, 10);
+}
+
+function title(value: string) {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function cell(value: string) {
+  if (value === "") return "";
+  return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
 export function buildPositionsCsv(rows: PositionRow[]) {
@@ -30,16 +47,16 @@ export function buildPositionsCsv(rows: PositionRow[]) {
   for (const row of rows) {
     lines.push(
       [
+        cell(title(row.status)),
         cell(row.market),
         cell(row.chain),
-        cell(row.side),
-        cell(row.size),
-        cell(row.entry_price),
-        cell(row.current_price),
-        cell(unrealised(row)),
-        cell(row.status),
-        cell(row.created_at),
-        cell(row.notes),
+        cell(title(row.side)),
+        cell(num(row.size, 4)),
+        cell(num(row.entry_price)),
+        cell(num(row.current_price)),
+        cell(num(unrealised(row))),
+        cell(date(row.created_at)),
+        cell(row.notes ?? ""),
       ].join(","),
     );
   }
