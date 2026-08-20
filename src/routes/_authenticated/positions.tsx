@@ -627,6 +627,7 @@ function PositionsPage() {
       columnOrder: orderColumns(prefs.columnOrder),
       activeViewId: prefs.activeViewId,
       lastAppliedViewName: prefs.lastAppliedViewName,
+      savedViews: prefs.savedViews,
     };
     setPrefs((prev) => ({
       ...prev,
@@ -638,6 +639,9 @@ function PositionsPage() {
       columnOrder: orderColumns(view.columnOrder),
       activeViewId: view.id,
       lastAppliedViewName: view.name,
+      savedViews: prev.savedViews.map((v) =>
+        v.id === view.id ? { ...v, lastAppliedAt: Date.now() } : v,
+      ),
     }));
     const visible = orderColumns(view.columnOrder).filter(
       (c) => !view.hiddenColumns.includes(c),
