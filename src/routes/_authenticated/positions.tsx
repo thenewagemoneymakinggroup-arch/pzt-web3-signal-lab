@@ -2302,6 +2302,61 @@ function PositionsPage() {
                     </dl>
                   ) : null}
                 </div>
+                {savedViews.length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-1 px-2 pb-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="min-h-11 sm:min-h-8"
+                      title="Select all matches (Alt + A)"
+                      aria-label={`Select all ${visibleViews.length} matching saved views. Shortcut: Alt plus A.`}
+                      onClick={selectAllVisibleViews}
+                      onKeyDown={(event) => {
+                        if (event.key !== "Escape" && event.key !== "Tab") event.stopPropagation();
+                      }}
+                    >
+                      <CheckSquare aria-hidden className="size-4" />
+                      Select all
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="min-h-11 sm:min-h-8"
+                      disabled={selectedViewIds.length === 0}
+                      aria-label="Clear the saved views selection"
+                      onClick={clearViewSelection}
+                      onKeyDown={(event) => {
+                        if (event.key !== "Escape" && event.key !== "Tab") event.stopPropagation();
+                      }}
+                    >
+                      <X aria-hidden className="size-4" />
+                      Clear
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="min-h-11 text-destructive sm:min-h-8"
+                      disabled={selectedViewIds.length === 0}
+                      title="Delete selected views (Alt + D)"
+                      aria-label={`Delete ${selectedViewIds.length} selected saved views. Opens a confirmation dialog. Shortcut: Alt plus D.`}
+                      onClick={requestBulkDelete}
+                      onKeyDown={(event) => {
+                        if (event.key !== "Escape" && event.key !== "Tab") event.stopPropagation();
+                      }}
+                    >
+                      <Trash2 aria-hidden className="size-4" />
+                      Delete selected
+                    </Button>
+                    <p role="status" aria-live="polite" className="text-support w-full text-muted-foreground">
+                      {selectedViewIds.length === 0
+                        ? "No saved views selected. Alt + S selects the highlighted view, Alt + A selects every match."
+                        : `${selectedViewIds.length} saved view${selectedViewIds.length === 1 ? "" : "s"} selected.`}
+                    </p>
+                  </div>
+                ) : null}
                 {savedViews.length === 0 ? (
                   <p className="text-support px-2 py-1.5 text-muted-foreground">
                     No saved views yet. Use “Save current view…” below to create one.
