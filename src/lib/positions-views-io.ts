@@ -202,7 +202,10 @@ export function parseViewsFileStrict(text: string): ImportResult {
       ...parsed.data,
       hiddenColumns: parsed.data.hiddenColumns,
       columnOrder: orderColumns(parsed.data.columnOrder),
+      pinned: parsed.data.pinned === true,
+      lastAppliedAt: parsed.data.lastAppliedAt ?? null,
     });
+
   });
 
   // Deterministic duplicate-ID resolution: identical id + identical name is a
