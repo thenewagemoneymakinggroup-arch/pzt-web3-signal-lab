@@ -129,6 +129,42 @@ function PositionsPage() {
     }
   };
 
+  const sortHead = (key: SortKey) => {
+    const column = SORT_COLUMNS.find((c) => c.key === key)!;
+    const active = sortKey === key;
+    return (
+      <TableHead
+        key={key}
+        aria-sort={active ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
+        className={column.numeric ? "text-right" : undefined}
+      >
+        <button
+          type="button"
+          onClick={() => toggleSort(key)}
+          className={`inline-flex items-center gap-1 rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
+            active ? "text-gold" : ""
+          }`}
+        >
+          {column.label}
+          {active ? (
+            sortDir === "asc" ? (
+              <ArrowUp aria-hidden className="size-3.5" />
+            ) : (
+              <ArrowDown aria-hidden className="size-3.5" />
+            )
+          ) : (
+            <ArrowUpDown aria-hidden className="size-3.5 opacity-50" />
+          )}
+          <span className="sr-only">
+            {active
+              ? `, sorted ${sortDir === "asc" ? "ascending" : "descending"}`
+              : ", not sorted"}
+          </span>
+        </button>
+      </TableHead>
+    );
+  };
+
   const query = useQuery({
     queryKey: ["positions"],
     queryFn: () => fetchPositions(),
