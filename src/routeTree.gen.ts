@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
+import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BotRouteImport } from './routes/bot'
 import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as MoreRouteImport } from './routes/more'
@@ -24,6 +25,11 @@ const IndexRoute = IndexRouteImport.update({
 const AccountRoute = AccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BotRoute = BotRouteImport.update({
@@ -50,6 +56,7 @@ const PositionsRoute = PositionsRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
+  '/auth': typeof AuthRoute
   '/bot': typeof BotRoute
   '/discover': typeof DiscoverRoute
   '/more': typeof MoreRoute
@@ -58,6 +65,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
+  '/auth': typeof AuthRoute
   '/bot': typeof BotRoute
   '/discover': typeof DiscoverRoute
   '/more': typeof MoreRoute
@@ -67,6 +75,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
+  '/auth': typeof AuthRoute
   '/bot': typeof BotRoute
   '/discover': typeof DiscoverRoute
   '/more': typeof MoreRoute
@@ -74,13 +83,15 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/account' | '/bot' | '/discover' | '/more' | '/positions'
+  fullPaths:
+    '/' | '/account' | '/auth' | '/bot' | '/discover' | '/more' | '/positions'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/account' | '/bot' | '/discover' | '/more' | '/positions'
+  to: '/' | '/account' | '/auth' | '/bot' | '/discover' | '/more' | '/positions'
   id:
     | '__root__'
     | '/'
     | '/account'
+    | '/auth'
     | '/bot'
     | '/discover'
     | '/more'
@@ -90,6 +101,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
+  AuthRoute: typeof AuthRoute
   BotRoute: typeof BotRoute
   DiscoverRoute: typeof DiscoverRoute
   MoreRoute: typeof MoreRoute
@@ -110,6 +122,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/account'
       preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/bot': {
@@ -146,6 +165,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
+  AuthRoute: AuthRoute,
   BotRoute: BotRoute,
   DiscoverRoute: DiscoverRoute,
   MoreRoute: MoreRoute,
