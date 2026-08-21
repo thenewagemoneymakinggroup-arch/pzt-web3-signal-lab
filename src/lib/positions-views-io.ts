@@ -155,7 +155,11 @@ function describe(issue: z.ZodIssue): string {
     }
     return `field “${field}” is incompatible (expected ${expected ?? "a different type"}, found ${received ?? "an unsupported value"})`;
   }
-  if (issue.code === "invalid_value" || issue.code === "invalid_union") {
+  if (
+    issue.code === "invalid_enum_value" ||
+    issue.code === "invalid_literal" ||
+    issue.code === "invalid_union"
+  ) {
     return `field “${field}” has a value this version does not support (${issue.message})`;
   }
   if (issue.code === "too_big" || issue.code === "too_small") {
