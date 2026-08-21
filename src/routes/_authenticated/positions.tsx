@@ -2268,6 +2268,22 @@ function PositionsPage() {
                         <dd className="text-foreground">Alt + R</dd>
                       </div>
                       <div className="flex justify-between gap-2">
+                        <dt>Rename inline (highlighted)</dt>
+                        <dd className="text-foreground">Alt + N</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt>Select / unselect highlighted</dt>
+                        <dd className="text-foreground">Alt + S</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt>Select all matches</dt>
+                        <dd className="text-foreground">Alt + A</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt>Delete selected views</dt>
+                        <dd className="text-foreground">Alt + D</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
                         <dt>Export views</dt>
                         <dd className="text-foreground">Alt + E</dd>
                       </div>
