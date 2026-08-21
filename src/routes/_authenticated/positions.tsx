@@ -461,6 +461,30 @@ function PositionsPage() {
   );
   const highlightedView = viewHighlightActive ? visibleViews[viewHighlight] : undefined;
 
+  // Virtualized window for the saved-views list: large libraries only render the
+  // rows near the viewport, plus the highlighted row so roving focus, Alt+1–9
+  // shortcuts, and focus restoration always find a live DOM node.
+  const VIEW_ROW_HEIGHT = 44;
+  const VIEW_VIRTUAL_THRESHOLD = 24;
+  const viewsVirtualized = visibleViews.length > VIEW_VIRTUAL_THRESHOLD;
+  const viewWindow = (() => {
+    if (!viewsVirtualized) return { start: 0, end: visibleViews.length };
+    const perScreen = Math.ceil(256 / VIEW_ROW_HEIGHT) + 6;
+    let start = Math.max(0, Math.floor(viewsScrollY / VIEW_ROW_HEIGHT) - 3);
+    let end = Math.min(visibleViews.length, start + perScreen);
+    const keep = [
+      viewHighlightActive ? viewHighlight : -1,
+      cycleIndex ?? -1,
+      inlineRenameId ? visibleViews.findIndex((v) => v.id === inlineRenameId) : -1,
+    ].filter((i) => i >= 0);
+    keep.forEach((index) => {
+      if (index < start) start = index;
+      if (index >= end) end = index + 1;
+    });
+    return { start, end };
+  })();
+  const windowedViews = visibleViews.slice(viewWindow.start, viewWindow.end);
+
   /** Changes the saved-views ordering and announces the choice. */
   const changeViewSort = (value: ViewSort) => {
     setPrefs((prev) => ({ ...prev, viewSort: value }));
