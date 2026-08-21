@@ -2446,25 +2446,47 @@ function PositionsPage() {
                             <Label htmlFor={`view-rename-${view.id}`} className="sr-only">
                               New name for saved view {view.name}
                             </Label>
-                            <Input
-                              ref={inlineRenameRef}
-                              id={`view-rename-${view.id}`}
-                              autoFocus
-                              className="h-9 min-w-0 flex-1"
-                              value={inlineRenameValue}
-                              aria-label={`Rename saved view ${view.name}. Press Enter to save the new name or Escape to cancel.`}
-                              onChange={(event) => setInlineRenameValue(event.target.value)}
-                              onKeyDown={(event) => {
-                                if (event.key !== "Tab") event.stopPropagation();
-                                if (event.key === "Enter") {
-                                  event.preventDefault();
-                                  commitInlineRename();
-                                } else if (event.key === "Escape") {
-                                  event.preventDefault();
-                                  cancelInlineRename();
+                            <div className="flex min-w-0 flex-1 flex-col gap-1">
+                              <Input
+                                ref={inlineRenameRef}
+                                id={`view-rename-${view.id}`}
+                                autoFocus
+                                className={cn(
+                                  "h-9 min-w-0 w-full",
+                                  inlineRenameError && "border-destructive",
+                                )}
+                                value={inlineRenameValue}
+                                aria-invalid={inlineRenameError ? true : undefined}
+                                aria-describedby={
+                                  inlineRenameError ? `view-rename-error-${view.id}` : undefined
                                 }
-                              }}
-                            />
+                                aria-label={`Rename saved view ${view.name}. Press Control or Command plus Enter, or Enter, to save the new name, or Escape to cancel.`}
+                                onChange={(event) => {
+                                  setInlineRenameValue(event.target.value);
+                                  if (inlineRenameError) setInlineRenameError(null);
+                                }}
+                                onKeyDown={(event) => {
+                                  if (event.key !== "Tab") event.stopPropagation();
+                                  if (event.key === "Enter") {
+                                    // Enter and Ctrl/Cmd + Enter both save.
+                                    event.preventDefault();
+                                    commitInlineRename();
+                                  } else if (event.key === "Escape") {
+                                    event.preventDefault();
+                                    cancelInlineRename();
+                                  }
+                                }}
+                              />
+                              {inlineRenameError ? (
+                                <p
+                                  id={`view-rename-error-${view.id}`}
+                                  role="alert"
+                                  className="text-support text-destructive"
+                                >
+                                  {inlineRenameError}
+                                </p>
+                              ) : null}
+                            </div>
                             <button
                               type="button"
                               tabIndex={-1}
