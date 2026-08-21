@@ -327,9 +327,13 @@ function PositionsPage() {
   const [inlineRenameId, setInlineRenameId] = useState<string | null>(null);
   const [inlineRenameValue, setInlineRenameValue] = useState("");
   const inlineRenameRef = useRef<HTMLInputElement>(null);
+  /** Inline validation error shown under the inline rename field. */
+  const [inlineRenameError, setInlineRenameError] = useState<string | null>(null);
   /** Ids of saved views ticked for bulk actions. */
   const [selectedViewIds, setSelectedViewIds] = useState<string[]>([]);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  /** Live scroll offset of the saved views list, used to window (virtualize) rows. */
+  const [viewsScrollY, setViewsScrollY] = useState(0);
 
 
   const setStatusFilter = (value: StatusFilter) =>
