@@ -3041,6 +3041,47 @@ function PositionsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
+      <AlertDialog
+        open={bulkDeleteOpen}
+        onOpenChange={(open) => {
+          if (open) return;
+          setBulkDeleteOpen(false);
+          setStatusMessage(
+            `Bulk deletion cancelled. ${selectedViewIds.length} saved view${selectedViewIds.length === 1 ? "" : "s"} kept and still selected.`,
+          );
+          requestAnimationFrame(() => setViewsOpen(true));
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Delete {selectedViewIds.length} selected saved view
+              {selectedViewIds.length === 1 ? "" : "s"}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {`${savedViews
+                .filter((v) => selectedViewIds.includes(v.id))
+                .map((v) => `“${v.name}”`)
+                .join(", ")} will be removed from your saved views. Your current filters and columns stay as they are, and an undo snackbar lets you restore them all straight after.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel aria-label="Cancel bulk deletion and keep the selected saved views">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              aria-label={`Confirm deletion of ${selectedViewIds.length} selected saved views`}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                setBulkDeleteOpen(false);
+                bulkDeleteViews();
+              }}
+            >
+              Delete selected
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
 
       <Dialog
