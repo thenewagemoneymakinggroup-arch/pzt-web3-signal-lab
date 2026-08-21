@@ -2512,8 +2512,11 @@ function PositionsPage() {
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           className="min-h-11 min-w-11 shrink-0 justify-center sm:min-h-9 sm:min-w-9"
-                          aria-label={`Rename saved view ${view.name}`}
-                          onSelect={() => startRenameView(view.id)}
+                          aria-label={`Rename saved view ${view.name} inline, without leaving the Views menu. Shortcut: Alt plus N.`}
+                          onSelect={(event) => {
+                            event.preventDefault();
+                            startInlineRename(view.id);
+                          }}
                         >
                           <Pencil aria-hidden className="size-4" />
                         </DropdownMenuItem>
