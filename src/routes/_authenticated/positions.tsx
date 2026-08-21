@@ -327,9 +327,13 @@ function PositionsPage() {
   const [inlineRenameId, setInlineRenameId] = useState<string | null>(null);
   const [inlineRenameValue, setInlineRenameValue] = useState("");
   const inlineRenameRef = useRef<HTMLInputElement>(null);
+  /** Inline validation error shown under the inline rename field. */
+  const [inlineRenameError, setInlineRenameError] = useState<string | null>(null);
   /** Ids of saved views ticked for bulk actions. */
   const [selectedViewIds, setSelectedViewIds] = useState<string[]>([]);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  /** Live scroll offset of the saved views list, used to window (virtualize) rows. */
+  const [viewsScrollY, setViewsScrollY] = useState(0);
 
 
   const setStatusFilter = (value: StatusFilter) =>
@@ -456,6 +460,30 @@ function PositionsPage() {
     viewSort,
   );
   const highlightedView = viewHighlightActive ? visibleViews[viewHighlight] : undefined;
+
+  // Virtualized window for the saved-views list: large libraries only render the
+  // rows near the viewport, plus the highlighted row so roving focus, Alt+1–9
+  // shortcuts, and focus restoration always find a live DOM node.
+  const VIEW_ROW_HEIGHT = 44;
+  const VIEW_VIRTUAL_THRESHOLD = 24;
+  const viewsVirtualized = visibleViews.length > VIEW_VIRTUAL_THRESHOLD;
+  const viewWindow = (() => {
+    if (!viewsVirtualized) return { start: 0, end: visibleViews.length };
+    const perScreen = Math.ceil(256 / VIEW_ROW_HEIGHT) + 6;
+    let start = Math.max(0, Math.floor(viewsScrollY / VIEW_ROW_HEIGHT) - 3);
+    let end = Math.min(visibleViews.length, start + perScreen);
+    const keep = [
+      viewHighlightActive ? viewHighlight : -1,
+      cycleIndex ?? -1,
+      inlineRenameId ? visibleViews.findIndex((v) => v.id === inlineRenameId) : -1,
+    ].filter((i) => i >= 0);
+    keep.forEach((index) => {
+      if (index < start) start = index;
+      if (index >= end) end = index + 1;
+    });
+    return { start, end };
+  })();
+  const windowedViews = visibleViews.slice(viewWindow.start, viewWindow.end);
 
   /** Changes the saved-views ordering and announces the choice. */
   const changeViewSort = (value: ViewSort) => {
@@ -759,8 +787,9 @@ function PositionsPage() {
     if (!view) return;
     setInlineRenameId(id);
     setInlineRenameValue(view.name);
+    setInlineRenameError(null);
     setStatusMessage(
-      `Editing the name of saved view “${view.name}” inline. Type a new name, press Enter to save it or Escape to cancel.`,
+      `Editing the name of saved view “${view.name}” inline. Type a new name, then press Control or Command plus Enter (or Enter) to save it, or Escape to cancel.`,
     );
   };
 
@@ -770,6 +799,7 @@ function PositionsPage() {
     const view = savedViews.find((v) => v.id === id);
     setInlineRenameId(null);
     setInlineRenameValue("");
+    setInlineRenameError(null);
     if (announce) {
       setStatusMessage(
         view
@@ -787,7 +817,11 @@ function PositionsPage() {
     const target = savedViews.find((v) => v.id === id);
     const check = validateViewName(inlineRenameValue, savedViews, id);
     if (!check.ok) {
-      setStatusMessage(check.error);
+      // Name is empty, unchanged, or clashes with another saved view: keep the
+      // field open, show the reason inline, and announce it.
+      setInlineRenameError(check.error);
+      setStatusMessage(`Rename not saved. ${check.error}`);
+      requestAnimationFrame(() => inlineRenameRef.current?.focus());
       return;
     }
     const name = check.name;
@@ -800,6 +834,7 @@ function PositionsPage() {
     }));
     setInlineRenameId(null);
     setInlineRenameValue("");
+    setInlineRenameError(null);
     setStatusMessage(
       `Saved view renamed from “${target?.name ?? name}” to “${name}”. It stays highlighted in the Views menu. Undo is available.`,
     );
@@ -2435,25 +2470,47 @@ function PositionsPage() {
                             <Label htmlFor={`view-rename-${view.id}`} className="sr-only">
                               New name for saved view {view.name}
                             </Label>
-                            <Input
-                              ref={inlineRenameRef}
-                              id={`view-rename-${view.id}`}
-                              autoFocus
-                              className="h-9 min-w-0 flex-1"
-                              value={inlineRenameValue}
-                              aria-label={`Rename saved view ${view.name}. Press Enter to save the new name or Escape to cancel.`}
-                              onChange={(event) => setInlineRenameValue(event.target.value)}
-                              onKeyDown={(event) => {
-                                if (event.key !== "Tab") event.stopPropagation();
-                                if (event.key === "Enter") {
-                                  event.preventDefault();
-                                  commitInlineRename();
-                                } else if (event.key === "Escape") {
-                                  event.preventDefault();
-                                  cancelInlineRename();
+                            <div className="flex min-w-0 flex-1 flex-col gap-1">
+                              <Input
+                                ref={inlineRenameRef}
+                                id={`view-rename-${view.id}`}
+                                autoFocus
+                                className={cn(
+                                  "h-9 min-w-0 w-full",
+                                  inlineRenameError && "border-destructive",
+                                )}
+                                value={inlineRenameValue}
+                                aria-invalid={inlineRenameError ? true : undefined}
+                                aria-describedby={
+                                  inlineRenameError ? `view-rename-error-${view.id}` : undefined
                                 }
-                              }}
-                            />
+                                aria-label={`Rename saved view ${view.name}. Press Control or Command plus Enter, or Enter, to save the new name, or Escape to cancel.`}
+                                onChange={(event) => {
+                                  setInlineRenameValue(event.target.value);
+                                  if (inlineRenameError) setInlineRenameError(null);
+                                }}
+                                onKeyDown={(event) => {
+                                  if (event.key !== "Tab") event.stopPropagation();
+                                  if (event.key === "Enter") {
+                                    // Enter and Ctrl/Cmd + Enter both save.
+                                    event.preventDefault();
+                                    commitInlineRename();
+                                  } else if (event.key === "Escape") {
+                                    event.preventDefault();
+                                    cancelInlineRename();
+                                  }
+                                }}
+                              />
+                              {inlineRenameError ? (
+                                <p
+                                  id={`view-rename-error-${view.id}`}
+                                  role="alert"
+                                  className="text-support text-destructive"
+                                >
+                                  {inlineRenameError}
+                                </p>
+                              ) : null}
+                            </div>
                             <button
                               type="button"
                               tabIndex={-1}
