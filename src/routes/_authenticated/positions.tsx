@@ -763,8 +763,9 @@ function PositionsPage() {
     if (!view) return;
     setInlineRenameId(id);
     setInlineRenameValue(view.name);
+    setInlineRenameError(null);
     setStatusMessage(
-      `Editing the name of saved view “${view.name}” inline. Type a new name, press Enter to save it or Escape to cancel.`,
+      `Editing the name of saved view “${view.name}” inline. Type a new name, then press Control or Command plus Enter (or Enter) to save it, or Escape to cancel.`,
     );
   };
 
@@ -774,6 +775,7 @@ function PositionsPage() {
     const view = savedViews.find((v) => v.id === id);
     setInlineRenameId(null);
     setInlineRenameValue("");
+    setInlineRenameError(null);
     if (announce) {
       setStatusMessage(
         view
@@ -791,7 +793,11 @@ function PositionsPage() {
     const target = savedViews.find((v) => v.id === id);
     const check = validateViewName(inlineRenameValue, savedViews, id);
     if (!check.ok) {
-      setStatusMessage(check.error);
+      // Name is empty, unchanged, or clashes with another saved view: keep the
+      // field open, show the reason inline, and announce it.
+      setInlineRenameError(check.error);
+      setStatusMessage(`Rename not saved. ${check.error}`);
+      requestAnimationFrame(() => inlineRenameRef.current?.focus());
       return;
     }
     const name = check.name;
@@ -804,6 +810,7 @@ function PositionsPage() {
     }));
     setInlineRenameId(null);
     setInlineRenameValue("");
+    setInlineRenameError(null);
     setStatusMessage(
       `Saved view renamed from “${target?.name ?? name}” to “${name}”. It stays highlighted in the Views menu. Undo is available.`,
     );
