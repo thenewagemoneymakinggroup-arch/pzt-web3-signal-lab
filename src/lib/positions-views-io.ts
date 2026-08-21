@@ -140,9 +140,28 @@ function migrateLegacyEntry(entry: unknown): unknown {
   };
 }
 
+/**
+ * Turns a schema violation into a sentence a screen reader can read out, saying
+ * plainly whether a required field is missing, has an incompatible type, or
+ * holds a value this app does not support.
+ */
 function describe(issue: z.ZodIssue): string {
   const field = issue.path.join(".") || "value";
-  return `${field}: ${issue.message}`;
+  if (issue.code === "invalid_type") {
+    const received = (issue as unknown as { received?: string }).received;
+    const expected = (issue as unknown as { expected?: string }).expected;
+    if (received === "undefined" || received === "null") {
+      return `required field “${field}” is missing`;
+    }
+    return `field “${field}” is incompatible (expected ${expected ?? "a different type"}, found ${received ?? "an unsupported value"})`;
+  }
+  if (issue.code === "invalid_value" || issue.code === "invalid_union") {
+    return `field “${field}” has a value this version does not support (${issue.message})`;
+  }
+  if (issue.code === "too_big" || issue.code === "too_small") {
+    return `field “${field}” is out of range: ${issue.message}`;
+  }
+  return `field “${field}”: ${issue.message}`;
 }
 
 /**
