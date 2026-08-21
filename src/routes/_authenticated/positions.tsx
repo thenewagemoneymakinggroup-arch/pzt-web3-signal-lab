@@ -2268,6 +2268,22 @@ function PositionsPage() {
                         <dd className="text-foreground">Alt + R</dd>
                       </div>
                       <div className="flex justify-between gap-2">
+                        <dt>Rename inline (highlighted)</dt>
+                        <dd className="text-foreground">Alt + N</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt>Select / unselect highlighted</dt>
+                        <dd className="text-foreground">Alt + S</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt>Select all matches</dt>
+                        <dd className="text-foreground">Alt + A</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt>Delete selected views</dt>
+                        <dd className="text-foreground">Alt + D</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
                         <dt>Export views</dt>
                         <dd className="text-foreground">Alt + E</dd>
                       </div>
@@ -2512,8 +2528,11 @@ function PositionsPage() {
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           className="min-h-11 min-w-11 shrink-0 justify-center sm:min-h-9 sm:min-w-9"
-                          aria-label={`Rename saved view ${view.name}`}
-                          onSelect={() => startRenameView(view.id)}
+                          aria-label={`Rename saved view ${view.name} inline, without leaving the Views menu. Shortcut: Alt plus N.`}
+                          onSelect={(event) => {
+                            event.preventDefault();
+                            startInlineRename(view.id);
+                          }}
                         >
                           <Pencil aria-hidden className="size-4" />
                         </DropdownMenuItem>
@@ -3022,6 +3041,47 @@ function PositionsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
+      <AlertDialog
+        open={bulkDeleteOpen}
+        onOpenChange={(open) => {
+          if (open) return;
+          setBulkDeleteOpen(false);
+          setStatusMessage(
+            `Bulk deletion cancelled. ${selectedViewIds.length} saved view${selectedViewIds.length === 1 ? "" : "s"} kept and still selected.`,
+          );
+          requestAnimationFrame(() => setViewsOpen(true));
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Delete {selectedViewIds.length} selected saved view
+              {selectedViewIds.length === 1 ? "" : "s"}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {`${savedViews
+                .filter((v) => selectedViewIds.includes(v.id))
+                .map((v) => `“${v.name}”`)
+                .join(", ")} will be removed from your saved views. Your current filters and columns stay as they are, and an undo snackbar lets you restore them all straight after.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel aria-label="Cancel bulk deletion and keep the selected saved views">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              aria-label={`Confirm deletion of ${selectedViewIds.length} selected saved views`}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                setBulkDeleteOpen(false);
+                bulkDeleteViews();
+              }}
+            >
+              Delete selected
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
 
       <Dialog
