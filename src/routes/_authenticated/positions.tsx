@@ -2464,13 +2464,28 @@ function PositionsPage() {
                   <div
                     role="status"
                     aria-live="polite"
-                    className="text-support space-y-1 px-2 py-3 text-muted-foreground"
+                    className="text-support space-y-2 px-2 py-3 text-muted-foreground"
                   >
                     <p className="text-foreground font-medium">No views match “{viewSearch}”.</p>
                     <p>
-                      Try a shorter search, or clear it with Ctrl/Cmd + Backspace. Enter cannot
-                      apply a view until one is highlighted.
+                      All {savedViews.length} saved view{savedViews.length === 1 ? "" : "s"} are
+                      filtered out. Clear the filter to see them again — Enter cannot apply a view
+                      until one is highlighted.
                     </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="min-h-11 w-full justify-center sm:min-h-9"
+                      aria-label={`Clear the saved views search “${viewSearch}” and show all ${savedViews.length} saved views. Shortcut: Control or Command plus Backspace.`}
+                      onClick={clearViewSearch}
+                      onKeyDown={(event) => {
+                        if (event.key !== "Escape" && event.key !== "Tab") event.stopPropagation();
+                      }}
+                    >
+                      <X aria-hidden className="size-4" />
+                      Clear filter and show all views
+                    </Button>
                   </div>
                 ) : (
                   <ul
