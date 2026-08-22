@@ -2307,6 +2307,14 @@ function PositionsPage() {
                         <dd className="text-foreground">Alt + N</dd>
                       </div>
                       <div className="flex justify-between gap-2">
+                        <dt>Save inline rename</dt>
+                        <dd className="text-foreground">Ctrl / Cmd + Enter</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt>Cancel inline rename</dt>
+                        <dd className="text-foreground">Escape</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
                         <dt>Select / unselect highlighted</dt>
                         <dd className="text-foreground">Alt + S</dd>
                       </div>
