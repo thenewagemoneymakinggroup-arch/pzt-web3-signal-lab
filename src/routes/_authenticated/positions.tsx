@@ -2428,8 +2428,10 @@ function PositionsPage() {
                   <ul
                     ref={viewsListRef}
                     className="max-h-64 list-none overflow-y-auto overscroll-contain"
+                    aria-label={`${visibleViews.length} matching saved views`}
                     onScroll={(event) => {
                       const top = event.currentTarget.scrollTop;
+                      setViewsScrollY(top);
                       setPrefs((prev) =>
                         Math.abs(prev.viewScrollTop - top) < 8
                           ? prev
@@ -2437,8 +2439,25 @@ function PositionsPage() {
                       );
                     }}
                   >
-                    {visibleViews.map((view, viewIndex) => (
-                      <li key={view.id} className="flex items-center gap-0.5 px-1">
+                    {viewsVirtualized && viewWindow.start > 0 ? (
+                      <li
+                        aria-hidden
+                        style={{ height: viewWindow.start * VIEW_ROW_HEIGHT }}
+                        className="shrink-0"
+                      />
+                    ) : null}
+                    {windowedViews.map((view, windowIndex) => {
+                      const viewIndex = viewWindow.start + windowIndex;
+                      return (
+                      <li
+                        key={view.id}
+                        className="flex items-center gap-0.5 px-1"
+                        style={
+                          viewsVirtualized && inlineRenameId !== view.id
+                            ? { height: VIEW_ROW_HEIGHT }
+                            : undefined
+                        }
+                      >
                         <button
                           type="button"
                           role="checkbox"
