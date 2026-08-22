@@ -485,6 +485,46 @@ function PositionsPage() {
   })();
   const windowedViews = visibleViews.slice(viewWindow.start, viewWindow.end);
 
+  // Keep the highlighted saved view scrolled into view while navigating with
+  // Up/Down/Home/End, including when its row is outside the virtualized window.
+  useEffect(() => {
+    if (!viewsOpen || !viewHighlightActive) return;
+    const list = viewsListRef.current;
+    if (!list) return;
+    const option = document.getElementById(
+      `view-option-${visibleViews[viewHighlight]?.id ?? ""}`,
+    );
+    if (option) {
+      option.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    // Row not rendered yet (virtualized): scroll by measured row height.
+    const top = viewHighlight * VIEW_ROW_HEIGHT;
+    if (top < list.scrollTop) list.scrollTop = top;
+    else if (top + VIEW_ROW_HEIGHT > list.scrollTop + list.clientHeight)
+      list.scrollTop = top + VIEW_ROW_HEIGHT - list.clientHeight;
+  }, [viewsOpen, viewHighlight, viewHighlightActive, visibleViews, VIEW_ROW_HEIGHT]);
+
+  // Announce the visible window of the virtualized list so screen readers keep
+  // context ("showing 12 to 24 of 60") as keyboard navigation scrolls it.
+  const lastWindowRef = useRef("");
+  useEffect(() => {
+    if (!viewsOpen || !viewsVirtualized) return;
+    const key = `${viewWindow.start}-${viewWindow.end}-${visibleViews.length}`;
+    if (lastWindowRef.current === key) return;
+    lastWindowRef.current = key;
+    setStatusMessage(
+      `Showing saved views ${viewWindow.start + 1} to ${viewWindow.end} of ${visibleViews.length} in the list.`,
+    );
+  }, [
+    viewsOpen,
+    viewsVirtualized,
+    viewWindow.start,
+    viewWindow.end,
+    visibleViews.length,
+    setStatusMessage,
+  ]);
+
   /** Changes the saved-views ordering and announces the choice. */
   const changeViewSort = (value: ViewSort) => {
     setPrefs((prev) => ({ ...prev, viewSort: value }));
@@ -627,12 +667,18 @@ function PositionsPage() {
     snapshot: Partial<PositionsViewPrefs>,
     afterRestore?: () => void,
     actionLabel = "Undo",
+    /** When the caller handles its own focus + announcement (e.g. bulk restore). */
+    ownsFocus = false,
   ) => {
     const restore = () => {
       setPrefs((prev) => ({ ...prev, ...snapshot }));
+      toast.success("Change undone");
+      if (ownsFocus) {
+        afterRestore?.();
+        return;
+      }
       afterRestore?.();
       setStatusMessage(`${undoneMessage} Focus returned to the Views button.`);
-      toast.success("Change undone");
       requestAnimationFrame(() => viewsTriggerRef.current?.focus());
     };
     registerUndo(`${toastTitle}.`, restore);
@@ -776,8 +822,29 @@ function PositionsPage() {
         activeViewId: prefs.activeViewId,
         lastAppliedViewName: prefs.lastAppliedViewName,
       },
-      () => setSelectedViewIds(targets.map((v) => v.id)),
+      () => {
+        // Reopen the menu, re-tick the restored views, highlight the first one,
+        // and move focus onto its row once it is rendered.
+        setSelectedViewIds(targets.map((v) => v.id));
+        setViewSearch("");
+        setViewsOpen(true);
+        const first = targets[0];
+        const index = Math.max(0, before.findIndex((v) => v.id === first?.id));
+        setViewHighlight(index);
+        setViewHighlightActive(true);
+        setStatusMessage(
+          `${targets.length} saved view${targets.length === 1 ? "" : "s"} restored: ${names}. Focus moved to “${first?.name ?? ""}” in the Views menu.`,
+        );
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            const row = first ? document.getElementById(`view-option-${first.id}`) : null;
+            if (row) row.focus();
+            else viewsTriggerRef.current?.focus();
+          }),
+        );
+      },
       "Restore",
+      true,
     );
   };
 
@@ -2424,13 +2491,28 @@ function PositionsPage() {
                   <div
                     role="status"
                     aria-live="polite"
-                    className="text-support space-y-1 px-2 py-3 text-muted-foreground"
+                    className="text-support space-y-2 px-2 py-3 text-muted-foreground"
                   >
                     <p className="text-foreground font-medium">No views match “{viewSearch}”.</p>
                     <p>
-                      Try a shorter search, or clear it with Ctrl/Cmd + Backspace. Enter cannot
-                      apply a view until one is highlighted.
+                      All {savedViews.length} saved view{savedViews.length === 1 ? "" : "s"} are
+                      filtered out. Clear the filter to see them again — Enter cannot apply a view
+                      until one is highlighted.
                     </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="min-h-11 w-full justify-center sm:min-h-9"
+                      aria-label={`Clear the saved views search “${viewSearch}” and show all ${savedViews.length} saved views. Shortcut: Control or Command plus Backspace.`}
+                      onClick={clearViewSearch}
+                      onKeyDown={(event) => {
+                        if (event.key !== "Escape" && event.key !== "Tab") event.stopPropagation();
+                      }}
+                    >
+                      <X aria-hidden className="size-4" />
+                      Clear filter and show all views
+                    </Button>
                   </div>
                 ) : (
                   <ul
