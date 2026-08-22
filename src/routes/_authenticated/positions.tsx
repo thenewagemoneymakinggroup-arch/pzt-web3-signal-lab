@@ -485,6 +485,46 @@ function PositionsPage() {
   })();
   const windowedViews = visibleViews.slice(viewWindow.start, viewWindow.end);
 
+  // Keep the highlighted saved view scrolled into view while navigating with
+  // Up/Down/Home/End, including when its row is outside the virtualized window.
+  useEffect(() => {
+    if (!viewsOpen || !viewHighlightActive) return;
+    const list = viewsListRef.current;
+    if (!list) return;
+    const option = document.getElementById(
+      `view-option-${visibleViews[viewHighlight]?.id ?? ""}`,
+    );
+    if (option) {
+      option.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    // Row not rendered yet (virtualized): scroll by measured row height.
+    const top = viewHighlight * VIEW_ROW_HEIGHT;
+    if (top < list.scrollTop) list.scrollTop = top;
+    else if (top + VIEW_ROW_HEIGHT > list.scrollTop + list.clientHeight)
+      list.scrollTop = top + VIEW_ROW_HEIGHT - list.clientHeight;
+  }, [viewsOpen, viewHighlight, viewHighlightActive, visibleViews, VIEW_ROW_HEIGHT]);
+
+  // Announce the visible window of the virtualized list so screen readers keep
+  // context ("showing 12 to 24 of 60") as keyboard navigation scrolls it.
+  const lastWindowRef = useRef("");
+  useEffect(() => {
+    if (!viewsOpen || !viewsVirtualized) return;
+    const key = `${viewWindow.start}-${viewWindow.end}-${visibleViews.length}`;
+    if (lastWindowRef.current === key) return;
+    lastWindowRef.current = key;
+    setStatusMessage(
+      `Showing saved views ${viewWindow.start + 1} to ${viewWindow.end} of ${visibleViews.length} in the list.`,
+    );
+  }, [
+    viewsOpen,
+    viewsVirtualized,
+    viewWindow.start,
+    viewWindow.end,
+    visibleViews.length,
+    setStatusMessage,
+  ]);
+
   /** Changes the saved-views ordering and announces the choice. */
   const changeViewSort = (value: ViewSort) => {
     setPrefs((prev) => ({ ...prev, viewSort: value }));
