@@ -667,12 +667,18 @@ function PositionsPage() {
     snapshot: Partial<PositionsViewPrefs>,
     afterRestore?: () => void,
     actionLabel = "Undo",
+    /** When the caller handles its own focus + announcement (e.g. bulk restore). */
+    ownsFocus = false,
   ) => {
     const restore = () => {
       setPrefs((prev) => ({ ...prev, ...snapshot }));
+      toast.success("Change undone");
+      if (ownsFocus) {
+        afterRestore?.();
+        return;
+      }
       afterRestore?.();
       setStatusMessage(`${undoneMessage} Focus returned to the Views button.`);
-      toast.success("Change undone");
       requestAnimationFrame(() => viewsTriggerRef.current?.focus());
     };
     registerUndo(`${toastTitle}.`, restore);
