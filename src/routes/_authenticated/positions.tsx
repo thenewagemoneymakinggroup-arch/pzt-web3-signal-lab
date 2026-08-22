@@ -2637,7 +2637,17 @@ function PositionsPage() {
                           <Trash2 aria-hidden className="size-4" />
                         </DropdownMenuItem>
                       </li>
-                    ))}
+                      );
+                    })}
+                    {viewsVirtualized && viewWindow.end < visibleViews.length ? (
+                      <li
+                        aria-hidden
+                        style={{
+                          height: (visibleViews.length - viewWindow.end) * VIEW_ROW_HEIGHT,
+                        }}
+                        className="shrink-0"
+                      />
+                    ) : null}
                   </ul>
                 )}
                 <DropdownMenuSeparator />
