@@ -2307,6 +2307,14 @@ function PositionsPage() {
                         <dd className="text-foreground">Alt + N</dd>
                       </div>
                       <div className="flex justify-between gap-2">
+                        <dt>Save inline rename</dt>
+                        <dd className="text-foreground">Ctrl / Cmd + Enter</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt>Cancel inline rename</dt>
+                        <dd className="text-foreground">Escape</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
                         <dt>Select / unselect highlighted</dt>
                         <dd className="text-foreground">Alt + S</dd>
                       </div>
@@ -2428,8 +2436,10 @@ function PositionsPage() {
                   <ul
                     ref={viewsListRef}
                     className="max-h-64 list-none overflow-y-auto overscroll-contain"
+                    aria-label={`${visibleViews.length} matching saved views`}
                     onScroll={(event) => {
                       const top = event.currentTarget.scrollTop;
+                      setViewsScrollY(top);
                       setPrefs((prev) =>
                         Math.abs(prev.viewScrollTop - top) < 8
                           ? prev
@@ -2437,8 +2447,25 @@ function PositionsPage() {
                       );
                     }}
                   >
-                    {visibleViews.map((view, viewIndex) => (
-                      <li key={view.id} className="flex items-center gap-0.5 px-1">
+                    {viewsVirtualized && viewWindow.start > 0 ? (
+                      <li
+                        aria-hidden
+                        style={{ height: viewWindow.start * VIEW_ROW_HEIGHT }}
+                        className="shrink-0"
+                      />
+                    ) : null}
+                    {windowedViews.map((view, windowIndex) => {
+                      const viewIndex = viewWindow.start + windowIndex;
+                      return (
+                      <li
+                        key={view.id}
+                        className="flex items-center gap-0.5 px-1"
+                        style={
+                          viewsVirtualized && inlineRenameId !== view.id
+                            ? { height: VIEW_ROW_HEIGHT }
+                            : undefined
+                        }
+                      >
                         <button
                           type="button"
                           role="checkbox"
@@ -2618,7 +2645,17 @@ function PositionsPage() {
                           <Trash2 aria-hidden className="size-4" />
                         </DropdownMenuItem>
                       </li>
-                    ))}
+                      );
+                    })}
+                    {viewsVirtualized && viewWindow.end < visibleViews.length ? (
+                      <li
+                        aria-hidden
+                        style={{
+                          height: (visibleViews.length - viewWindow.end) * VIEW_ROW_HEIGHT,
+                        }}
+                        className="shrink-0"
+                      />
+                    ) : null}
                   </ul>
                 )}
                 <DropdownMenuSeparator />
