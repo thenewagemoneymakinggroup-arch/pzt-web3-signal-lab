@@ -816,7 +816,27 @@ function PositionsPage() {
         activeViewId: prefs.activeViewId,
         lastAppliedViewName: prefs.lastAppliedViewName,
       },
-      () => setSelectedViewIds(targets.map((v) => v.id)),
+      () => {
+        // Reopen the menu, re-tick the restored views, highlight the first one,
+        // and move focus onto its row once it is rendered.
+        setSelectedViewIds(targets.map((v) => v.id));
+        setViewSearch("");
+        setViewsOpen(true);
+        const first = targets[0];
+        const index = Math.max(0, before.findIndex((v) => v.id === first?.id));
+        setViewHighlight(index);
+        setViewHighlightActive(true);
+        setStatusMessage(
+          `${targets.length} saved view${targets.length === 1 ? "" : "s"} restored: ${names}. Focus moved to “${first?.name ?? ""}” in the Views menu.`,
+        );
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            const row = first ? document.getElementById(`view-option-${first.id}`) : null;
+            if (row) row.focus();
+            else viewsTriggerRef.current?.focus();
+          }),
+        );
+      },
       "Restore",
     );
   };
