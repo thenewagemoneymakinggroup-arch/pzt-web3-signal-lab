@@ -844,6 +844,7 @@ function PositionsPage() {
         );
       },
       "Restore",
+      true,
     );
   };
 
