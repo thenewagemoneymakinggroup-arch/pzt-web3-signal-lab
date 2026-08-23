@@ -2145,6 +2145,18 @@ function PositionsPage() {
                     clearViewSearch();
                     return;
                   }
+                  // Alt + C activates the empty-state clear-filter button.
+                  if (event.altKey && (event.key === "c" || event.key === "C")) {
+                    event.preventDefault();
+                    if (viewsEmptyClearRef.current) {
+                      viewsEmptyClearRef.current.click();
+                    } else if (viewSearch) {
+                      clearViewSearch();
+                    } else {
+                      setStatusMessage("No saved views filter to clear.");
+                    }
+                    return;
+                  }
                   // Focus trap: Tab / Shift+Tab cycle within the menu only.
                   if (event.key === "Tab") {
                     const nodes = Array.from(
