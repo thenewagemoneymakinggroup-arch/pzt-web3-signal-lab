@@ -491,6 +491,8 @@ function PositionsPage() {
   // Up/Down/Home/End, including when its row is outside the virtualized window.
   useEffect(() => {
     if (!viewsOpen || !viewHighlightActive) return;
+    // While restoring a reopened menu the persisted scroll offset wins.
+    if (restoringViewsScrollRef.current) return;
     const list = viewsListRef.current;
     if (!list) return;
     const option = document.getElementById(
