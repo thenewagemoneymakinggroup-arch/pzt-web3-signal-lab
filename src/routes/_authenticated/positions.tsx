@@ -2463,6 +2463,10 @@ function PositionsPage() {
                         <dd className="text-foreground">Alt + 1–9</dd>
                       </div>
                       <div className="flex justify-between gap-2">
+                        <dt>Clear filter (empty state)</dt>
+                        <dd className="text-foreground">Alt + C</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
                         <dt>Focus search</dt>
                         <dd className="text-foreground">/</dd>
                       </div>
