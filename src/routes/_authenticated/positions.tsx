@@ -1265,16 +1265,33 @@ function PositionsPage() {
       : -1;
     setViewHighlight(index >= 0 ? index : 0);
     setViewHighlightActive(index >= 0);
+    // The restore announcement below names the highlighted view, so the
+    // debounced highlight announcer must not repeat it.
+    lastHighlightRef.current = index >= 0 ? index : -1;
+    restoringViewsScrollRef.current = true;
     const frame = requestAnimationFrame(() => {
       viewSearchRef.current?.focus();
-      if (viewsListRef.current) viewsListRef.current.scrollTop = prefs.viewScrollTop;
+      if (viewsListRef.current) {
+        viewsListRef.current.scrollTop = prefs.viewScrollTop;
+        setViewsScrollY(prefs.viewScrollTop);
+      }
       const restored: string[] = [];
       if (prefs.viewSearch) restored.push(`search “${prefs.viewSearch}”`);
       restored.push(`ordering ${VIEW_SORT_LABELS[prefs.viewSort]}`);
       if (index >= 0) restored.push(`highlighted view “${visibleViews[index]!.name}”`);
+      if (prefs.viewScrollTop > 0) restored.push("previous scroll position");
       setStatusMessage(`Views menu restored: ${restored.join(", ")}.`);
+      // Re-apply once more after the virtualized rows mount, then hand scroll
+      // control back to the roving highlight.
+      requestAnimationFrame(() => {
+        if (viewsListRef.current) viewsListRef.current.scrollTop = prefs.viewScrollTop;
+        restoringViewsScrollRef.current = false;
+      });
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      restoringViewsScrollRef.current = false;
+    };
   }, [viewsOpen]);
 
   // Remember which view was highlighted so reopening the menu returns to it.
