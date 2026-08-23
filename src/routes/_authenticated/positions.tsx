@@ -301,6 +301,8 @@ function PositionsPage() {
   const savedViewsRef = useRef<SavedView[]>([]);
   const viewSearchRef = useRef<HTMLInputElement>(null);
   const viewsListRef = useRef<HTMLUListElement>(null);
+  /** Clear-filter button rendered in the "no matches" empty state (Alt + C). */
+  const viewsEmptyClearRef = useRef<HTMLButtonElement>(null);
   const focusViewSearchRef = useRef<(() => void) | null>(null);
   const restoredViewsMenuRef = useRef(false);
   const viewsContentRef = useRef<HTMLDivElement>(null);
