@@ -2524,18 +2524,20 @@ function PositionsPage() {
                       until one is highlighted.
                     </p>
                     <Button
+                      ref={viewsEmptyClearRef}
                       type="button"
                       size="sm"
                       variant="outline"
                       className="min-h-11 w-full justify-center sm:min-h-9"
-                      aria-label={`Clear the saved views search “${viewSearch}” and show all ${savedViews.length} saved views. Shortcut: Control or Command plus Backspace.`}
+                      aria-keyshortcuts="Alt+C"
+                      aria-label={`Clear the saved views search “${viewSearch}” and show all ${savedViews.length} saved views. Shortcut: Alt plus C.`}
                       onClick={clearViewSearch}
                       onKeyDown={(event) => {
                         if (event.key !== "Escape" && event.key !== "Tab") event.stopPropagation();
                       }}
                     >
                       <X aria-hidden className="size-4" />
-                      Clear filter and show all views
+                      Clear filter and show all views (Alt + C)
                     </Button>
                   </div>
                 ) : (
