@@ -301,6 +301,10 @@ function PositionsPage() {
   const savedViewsRef = useRef<SavedView[]>([]);
   const viewSearchRef = useRef<HTMLInputElement>(null);
   const viewsListRef = useRef<HTMLUListElement>(null);
+  /** Clear-filter button rendered in the "no matches" empty state (Alt + C). */
+  const viewsEmptyClearRef = useRef<HTMLButtonElement>(null);
+  /** True while a reopened Views menu is restoring its persisted scroll offset. */
+  const restoringViewsScrollRef = useRef(false);
   const focusViewSearchRef = useRef<(() => void) | null>(null);
   const restoredViewsMenuRef = useRef(false);
   const viewsContentRef = useRef<HTMLDivElement>(null);
@@ -489,6 +493,8 @@ function PositionsPage() {
   // Up/Down/Home/End, including when its row is outside the virtualized window.
   useEffect(() => {
     if (!viewsOpen || !viewHighlightActive) return;
+    // While restoring a reopened menu the persisted scroll offset wins.
+    if (restoringViewsScrollRef.current) return;
     const list = viewsListRef.current;
     if (!list) return;
     const option = document.getElementById(
@@ -505,14 +511,40 @@ function PositionsPage() {
       list.scrollTop = top + VIEW_ROW_HEIGHT - list.clientHeight;
   }, [viewsOpen, viewHighlight, viewHighlightActive, visibleViews, VIEW_ROW_HEIGHT]);
 
+  // Announce the highlighted saved view whenever the highlighted index actually
+  // changes (Up/Down/Home/End, Alt+1–9), debounced so fast key repeats only
+  // speak the row you land on.
+  const lastHighlightRef = useRef(-1);
+  const highlightMovedRef = useRef(false);
+  useEffect(() => {
+    if (!viewsOpen || !viewHighlightActive) {
+      lastHighlightRef.current = -1;
+      return;
+    }
+    if (lastHighlightRef.current === viewHighlight) return;
+    lastHighlightRef.current = viewHighlight;
+    highlightMovedRef.current = true;
+    const view = visibleViews[viewHighlight];
+    if (!view) return;
+    const timer = window.setTimeout(() => {
+      setStatusMessage(
+        `Saved view ${viewHighlight + 1} of ${visibleViews.length}: “${view.name}”. Press Enter to apply it.`,
+      );
+      highlightMovedRef.current = false;
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [viewsOpen, viewHighlightActive, viewHighlight, visibleViews, setStatusMessage]);
+
   // Announce the visible window of the virtualized list so screen readers keep
-  // context ("showing 12 to 24 of 60") as keyboard navigation scrolls it.
+  // context ("showing 12 to 24 of 60") — but stay silent when the window shifted
+  // only because the highlight moved; that announcement wins.
   const lastWindowRef = useRef("");
   useEffect(() => {
     if (!viewsOpen || !viewsVirtualized) return;
     const key = `${viewWindow.start}-${viewWindow.end}-${visibleViews.length}`;
     if (lastWindowRef.current === key) return;
     lastWindowRef.current = key;
+    if (highlightMovedRef.current) return;
     setStatusMessage(
       `Showing saved views ${viewWindow.start + 1} to ${viewWindow.end} of ${visibleViews.length} in the list.`,
     );
@@ -1233,16 +1265,33 @@ function PositionsPage() {
       : -1;
     setViewHighlight(index >= 0 ? index : 0);
     setViewHighlightActive(index >= 0);
+    // The restore announcement below names the highlighted view, so the
+    // debounced highlight announcer must not repeat it.
+    lastHighlightRef.current = index >= 0 ? index : -1;
+    restoringViewsScrollRef.current = true;
     const frame = requestAnimationFrame(() => {
       viewSearchRef.current?.focus();
-      if (viewsListRef.current) viewsListRef.current.scrollTop = prefs.viewScrollTop;
+      if (viewsListRef.current) {
+        viewsListRef.current.scrollTop = prefs.viewScrollTop;
+        setViewsScrollY(prefs.viewScrollTop);
+      }
       const restored: string[] = [];
       if (prefs.viewSearch) restored.push(`search “${prefs.viewSearch}”`);
       restored.push(`ordering ${VIEW_SORT_LABELS[prefs.viewSort]}`);
       if (index >= 0) restored.push(`highlighted view “${visibleViews[index]!.name}”`);
+      if (prefs.viewScrollTop > 0) restored.push("previous scroll position");
       setStatusMessage(`Views menu restored: ${restored.join(", ")}.`);
+      // Re-apply once more after the virtualized rows mount, then hand scroll
+      // control back to the roving highlight.
+      requestAnimationFrame(() => {
+        if (viewsListRef.current) viewsListRef.current.scrollTop = prefs.viewScrollTop;
+        restoringViewsScrollRef.current = false;
+      });
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      restoringViewsScrollRef.current = false;
+    };
   }, [viewsOpen]);
 
   // Remember which view was highlighted so reopening the menu returns to it.
@@ -2117,6 +2166,18 @@ function PositionsPage() {
                     clearViewSearch();
                     return;
                   }
+                  // Alt + C activates the empty-state clear-filter button.
+                  if (event.altKey && (event.key === "c" || event.key === "C")) {
+                    event.preventDefault();
+                    if (viewsEmptyClearRef.current) {
+                      viewsEmptyClearRef.current.click();
+                    } else if (viewSearch) {
+                      clearViewSearch();
+                    } else {
+                      setStatusMessage("No saved views filter to clear.");
+                    }
+                    return;
+                  }
                   // Focus trap: Tab / Shift+Tab cycle within the menu only.
                   if (event.key === "Tab") {
                     const nodes = Array.from(
@@ -2182,16 +2243,14 @@ function PositionsPage() {
                         const index = event.key === "Home" ? 0 : visibleViews.length - 1;
                         setViewHighlight(index);
                         setViewHighlightActive(true);
-                        setStatusMessage(
-                          `${event.key === "Home" ? "First" : "Last"} matching saved view ${index + 1} of ${visibleViews.length}: “${visibleViews[index]!.name}”. Press Enter to apply it.`,
-                        );
+                        // The debounced highlight effect announces the row name.
                         return;
                       }
                       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                         event.preventDefault();
                         if (visibleViews.length === 0) {
                           setStatusMessage(
-                            `No saved views match “${viewSearch}”. Nothing to highlight — press Control or Command plus Backspace to clear the search.`,
+                            `No saved views match “${viewSearch}”. Nothing to highlight — press Alt plus C to clear the filter.`,
                           );
                           return;
                         }
@@ -2203,9 +2262,7 @@ function PositionsPage() {
                         );
                         setViewHighlight(next);
                         setViewHighlightActive(true);
-                        setStatusMessage(
-                          `Saved view ${next + 1} of ${visibleViews.length}: “${visibleViews[next]!.name}”. Press Enter to apply it.`,
-                        );
+                        // The debounced highlight effect announces the row name.
                         return;
                       }
                       if (event.key === "Enter") {
@@ -2406,6 +2463,10 @@ function PositionsPage() {
                         <dd className="text-foreground">Alt + 1–9</dd>
                       </div>
                       <div className="flex justify-between gap-2">
+                        <dt>Clear filter (empty state)</dt>
+                        <dd className="text-foreground">Alt + C</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
                         <dt>Focus search</dt>
                         <dd className="text-foreground">/</dd>
                       </div>
@@ -2500,18 +2561,20 @@ function PositionsPage() {
                       until one is highlighted.
                     </p>
                     <Button
+                      ref={viewsEmptyClearRef}
                       type="button"
                       size="sm"
                       variant="outline"
                       className="min-h-11 w-full justify-center sm:min-h-9"
-                      aria-label={`Clear the saved views search “${viewSearch}” and show all ${savedViews.length} saved views. Shortcut: Control or Command plus Backspace.`}
+                      aria-keyshortcuts="Alt+C"
+                      aria-label={`Clear the saved views search “${viewSearch}” and show all ${savedViews.length} saved views. Shortcut: Alt plus C.`}
                       onClick={clearViewSearch}
                       onKeyDown={(event) => {
                         if (event.key !== "Escape" && event.key !== "Tab") event.stopPropagation();
                       }}
                     >
                       <X aria-hidden className="size-4" />
-                      Clear filter and show all views
+                      Clear filter and show all views (Alt + C)
                     </Button>
                   </div>
                 ) : (
