@@ -505,14 +505,40 @@ function PositionsPage() {
       list.scrollTop = top + VIEW_ROW_HEIGHT - list.clientHeight;
   }, [viewsOpen, viewHighlight, viewHighlightActive, visibleViews, VIEW_ROW_HEIGHT]);
 
+  // Announce the highlighted saved view whenever the highlighted index actually
+  // changes (Up/Down/Home/End, Alt+1–9), debounced so fast key repeats only
+  // speak the row you land on.
+  const lastHighlightRef = useRef(-1);
+  const highlightMovedRef = useRef(false);
+  useEffect(() => {
+    if (!viewsOpen || !viewHighlightActive) {
+      lastHighlightRef.current = -1;
+      return;
+    }
+    if (lastHighlightRef.current === viewHighlight) return;
+    lastHighlightRef.current = viewHighlight;
+    highlightMovedRef.current = true;
+    const view = visibleViews[viewHighlight];
+    if (!view) return;
+    const timer = window.setTimeout(() => {
+      setStatusMessage(
+        `Saved view ${viewHighlight + 1} of ${visibleViews.length}: “${view.name}”. Press Enter to apply it.`,
+      );
+      highlightMovedRef.current = false;
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [viewsOpen, viewHighlightActive, viewHighlight, visibleViews, setStatusMessage]);
+
   // Announce the visible window of the virtualized list so screen readers keep
-  // context ("showing 12 to 24 of 60") as keyboard navigation scrolls it.
+  // context ("showing 12 to 24 of 60") — but stay silent when the window shifted
+  // only because the highlight moved; that announcement wins.
   const lastWindowRef = useRef("");
   useEffect(() => {
     if (!viewsOpen || !viewsVirtualized) return;
     const key = `${viewWindow.start}-${viewWindow.end}-${visibleViews.length}`;
     if (lastWindowRef.current === key) return;
     lastWindowRef.current = key;
+    if (highlightMovedRef.current) return;
     setStatusMessage(
       `Showing saved views ${viewWindow.start + 1} to ${viewWindow.end} of ${visibleViews.length} in the list.`,
     );
