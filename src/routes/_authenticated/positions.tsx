@@ -2208,16 +2208,14 @@ function PositionsPage() {
                         const index = event.key === "Home" ? 0 : visibleViews.length - 1;
                         setViewHighlight(index);
                         setViewHighlightActive(true);
-                        setStatusMessage(
-                          `${event.key === "Home" ? "First" : "Last"} matching saved view ${index + 1} of ${visibleViews.length}: “${visibleViews[index]!.name}”. Press Enter to apply it.`,
-                        );
+                        // The debounced highlight effect announces the row name.
                         return;
                       }
                       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                         event.preventDefault();
                         if (visibleViews.length === 0) {
                           setStatusMessage(
-                            `No saved views match “${viewSearch}”. Nothing to highlight — press Control or Command plus Backspace to clear the search.`,
+                            `No saved views match “${viewSearch}”. Nothing to highlight — press Alt plus C to clear the filter.`,
                           );
                           return;
                         }
@@ -2229,9 +2227,7 @@ function PositionsPage() {
                         );
                         setViewHighlight(next);
                         setViewHighlightActive(true);
-                        setStatusMessage(
-                          `Saved view ${next + 1} of ${visibleViews.length}: “${visibleViews[next]!.name}”. Press Enter to apply it.`,
-                        );
+                        // The debounced highlight effect announces the row name.
                         return;
                       }
                       if (event.key === "Enter") {
