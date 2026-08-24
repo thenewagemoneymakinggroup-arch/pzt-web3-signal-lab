@@ -2246,7 +2246,12 @@ function PositionsPage() {
                         // The debounced highlight effect announces the row name.
                         return;
                       }
-                      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                      if (
+                        event.key === "ArrowDown" ||
+                        event.key === "ArrowUp" ||
+                        event.key === "PageDown" ||
+                        event.key === "PageUp"
+                      ) {
                         event.preventDefault();
                         if (visibleViews.length === 0) {
                           setStatusMessage(
@@ -2254,11 +2259,20 @@ function PositionsPage() {
                           );
                           return;
                         }
+                        const listHeight = viewsListRef.current?.clientHeight ?? 256;
+                        const pageSize = Math.max(1, Math.floor(listHeight / VIEW_ROW_HEIGHT));
                         const next = nextHighlight(
-                          event.key === "ArrowDown" ? "ArrowDown" : "ArrowUp",
+                          event.key === "ArrowDown"
+                            ? "ArrowDown"
+                            : event.key === "ArrowUp"
+                              ? "ArrowUp"
+                              : event.key === "PageDown"
+                                ? "PageDown"
+                                : "PageUp",
                           viewHighlight,
                           viewHighlightActive,
                           visibleViews.length,
+                          pageSize,
                         );
                         setViewHighlight(next);
                         setViewHighlightActive(true);
