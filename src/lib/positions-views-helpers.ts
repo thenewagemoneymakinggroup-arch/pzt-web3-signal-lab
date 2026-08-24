@@ -14,19 +14,24 @@ export function shouldAnnounce(
   return !(text === last.text && now - last.at < windowMs);
 }
 
-/** Roving highlight for the Views menu results list (Up/Down/Home/End). */
+/** Roving highlight for the Views menu results list (Up/Down/PageUp/PageDown/Home/End). */
 export function nextHighlight(
-  key: "ArrowDown" | "ArrowUp" | "Home" | "End",
+  key: "ArrowDown" | "ArrowUp" | "PageDown" | "PageUp" | "Home" | "End",
   current: number,
   active: boolean,
   count: number,
+  pageSize = 1,
 ): number {
   if (count <= 0) return 0;
   if (key === "Home") return 0;
   if (key === "End") return count - 1;
-  if (!active) return key === "ArrowDown" ? 0 : count - 1;
-  const delta = key === "ArrowDown" ? 1 : -1;
-  return (current + delta + count) % count;
+  if (!active) return key === "ArrowDown" || key === "PageDown" ? 0 : count - 1;
+  if (key === "ArrowDown" || key === "ArrowUp") {
+    const delta = key === "ArrowDown" ? 1 : -1;
+    return (current + delta + count) % count;
+  }
+  const delta = key === "PageDown" ? pageSize : -pageSize;
+  return Math.max(0, Math.min(count - 1, current + delta));
 }
 
 export type ViewNameCheck = { ok: true; name: string } | { ok: false; error: string };
