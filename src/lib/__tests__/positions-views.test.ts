@@ -140,3 +140,40 @@ describe("saved views import safety", () => {
     expect(parsed.warnings.length).toBeGreaterThan(0);
   });
 });
+
+describe("paging navigation across filter and empty-list changes", () => {
+  it("clamps at the end and start instead of wrapping", () => {
+    // 10 rows, page of 4: paging down from 8 clamps to the last index.
+    expect(nextHighlight("PageDown", 8, true, 10, 4)).toBe(9);
+    expect(nextHighlight("PageDown", 9, true, 10, 4)).toBe(9);
+    expect(nextHighlight("PageUp", 1, true, 10, 4)).toBe(0);
+    expect(nextHighlight("PageUp", 0, true, 10, 4)).toBe(0);
+  });
+
+  it("keeps the index inside a shorter list after the search filter narrows results", () => {
+    // Highlight was on row 7, filter now leaves 3 matches.
+    expect(nextHighlight("PageDown", 7, true, 3, 5)).toBe(2);
+    expect(nextHighlight("PageUp", 7, true, 3, 5)).toBe(2);
+    // Filter reset to 0 so the highlight restarts from the top.
+    expect(nextHighlight("PageDown", 0, false, 3, 5)).toBe(0);
+    expect(nextHighlight("PageUp", 0, false, 3, 5)).toBe(2);
+  });
+
+  it("returns 0 while the filtered list is empty and resumes once it is non-empty", () => {
+    expect(nextHighlight("PageDown", 4, true, 0, 5)).toBe(0);
+    expect(nextHighlight("PageUp", 4, true, 0, 5)).toBe(0);
+    expect(nextHighlight("Home", 4, true, 0, 5)).toBe(0);
+    expect(nextHighlight("End", 4, true, 0, 5)).toBe(0);
+    // List becomes non-empty again (6 matches) with no active highlight.
+    expect(nextHighlight("PageDown", 0, false, 6, 3)).toBe(0);
+    expect(nextHighlight("End", 0, false, 6, 3)).toBe(5);
+    expect(nextHighlight("Home", 5, true, 6, 3)).toBe(0);
+  });
+
+  it("treats a clamped page move as no index change so only one edge announcement fires", () => {
+    const last = nextHighlight("PageDown", 9, true, 10, 4);
+    expect(last === 9).toBe(true);
+    const first = nextHighlight("PageUp", 0, true, 10, 4);
+    expect(first === 0).toBe(true);
+  });
+});

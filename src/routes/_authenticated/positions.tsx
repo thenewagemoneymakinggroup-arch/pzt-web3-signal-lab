@@ -2240,6 +2240,8 @@ function PositionsPage() {
                           return;
                         }
                         event.preventDefault();
+                        // Ctrl/Cmd+Home and Ctrl/Cmd+End jump to the first / last
+                        // saved view too, even while the list is virtualized.
                         const index = event.key === "Home" ? 0 : visibleViews.length - 1;
                         setViewHighlight(index);
                         setViewHighlightActive(true);
@@ -2274,11 +2276,25 @@ function PositionsPage() {
                           visibleViews.length,
                           pageSize,
                         );
+                        const paging = event.key === "PageDown" || event.key === "PageUp";
+                        // Paging clamps at both ends: when the index cannot move we
+                        // say so once instead of re-reading the same row name, and we
+                        // keep the window-shift announcement suppressed.
+                        if (paging && viewHighlightActive && next === viewHighlight) {
+                          highlightMovedRef.current = true;
+                          setStatusMessage(
+                            event.key === "PageDown"
+                              ? `End of the saved views list. “${visibleViews[next]?.name ?? ""}” is the last of ${visibleViews.length}.`
+                              : `Beginning of the saved views list. “${visibleViews[next]?.name ?? ""}” is the first of ${visibleViews.length}.`,
+                          );
+                          return;
+                        }
                         setViewHighlight(next);
                         setViewHighlightActive(true);
                         // The debounced highlight effect announces the row name.
                         return;
                       }
+
                       if (event.key === "Enter") {
                         event.preventDefault();
                         const target = viewHighlightActive
@@ -2426,8 +2442,9 @@ function PositionsPage() {
                       </div>
                       <div className="flex justify-between gap-2">
                         <dt>First / last result</dt>
-                        <dd className="text-foreground">Home / End</dd>
+                        <dd className="text-foreground">Home / End (or Ctrl+Home / Ctrl+End)</dd>
                       </div>
+
                       <div className="flex justify-between gap-2">
                         <dt>Apply highlighted</dt>
                         <dd className="text-foreground">Enter</dd>
