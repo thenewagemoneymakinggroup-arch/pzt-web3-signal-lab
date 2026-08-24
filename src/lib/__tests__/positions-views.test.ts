@@ -53,6 +53,24 @@ describe("views menu keyboard navigation", () => {
     expect(nextHighlight("End", 0, true, 3)).toBe(2);
   });
 
+  it("moves by a page with PageUp and PageDown", () => {
+    expect(nextHighlight("PageDown", 0, true, 30, 5)).toBe(5);
+    expect(nextHighlight("PageUp", 20, true, 30, 5)).toBe(15);
+  });
+
+  it("pages clamp to the list bounds", () => {
+    expect(nextHighlight("PageDown", 28, true, 30, 5)).toBe(29);
+    expect(nextHighlight("PageUp", 1, true, 30, 5)).toBe(0);
+  });
+
+  it("starts at the top for PageDown when the highlight is not yet active", () => {
+    expect(nextHighlight("PageDown", 0, false, 30, 5)).toBe(0);
+  });
+
+  it("starts at the bottom for PageUp when the highlight is not yet active", () => {
+    expect(nextHighlight("PageUp", 0, false, 30, 5)).toBe(29);
+  });
+
   it("is safe with no results", () => {
     expect(nextHighlight("ArrowDown", 0, true, 0)).toBe(0);
   });
