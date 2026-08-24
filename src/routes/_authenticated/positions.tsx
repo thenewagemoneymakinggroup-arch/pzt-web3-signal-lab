@@ -2421,6 +2421,10 @@ function PositionsPage() {
                         <dd className="text-foreground">Up / Down</dd>
                       </div>
                       <div className="flex justify-between gap-2">
+                        <dt>Page up / down results</dt>
+                        <dd className="text-foreground">PageUp / PageDown</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
                         <dt>First / last result</dt>
                         <dd className="text-foreground">Home / End</dd>
                       </div>
