@@ -2442,8 +2442,9 @@ function PositionsPage() {
                       </div>
                       <div className="flex justify-between gap-2">
                         <dt>First / last result</dt>
-                        <dd className="text-foreground">Home / End</dd>
+                        <dd className="text-foreground">Home / End (or Ctrl+Home / Ctrl+End)</dd>
                       </div>
+
                       <div className="flex justify-between gap-2">
                         <dt>Apply highlighted</dt>
                         <dd className="text-foreground">Enter</dd>
