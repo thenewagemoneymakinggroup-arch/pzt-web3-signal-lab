@@ -499,13 +499,27 @@ function PositionsPage() {
   const windowedViews = visibleViews.slice(viewWindow.start, viewWindow.end);
 
   // Keep the highlighted saved view scrolled into view while navigating with
-  // Up/Down/Home/End, including when its row is outside the virtualized window.
+  // Up/Down/PageUp/PageDown/Home/End, including when its row is outside the
+  // virtualized window. A Ctrl+Home / Ctrl+End jump is sticky: it re-applies after
+  // the list re-renders (for example when the search filter changes the matches).
   useEffect(() => {
     if (!viewsOpen || !viewHighlightActive) return;
-    // While restoring a reopened menu the persisted scroll offset wins.
-    if (restoringViewsScrollRef.current) return;
     const list = viewsListRef.current;
     if (!list) return;
+    const jump = viewJumpRef.current;
+    if (jump) {
+      // A jump always wins over scroll restoration.
+      restoringViewsScrollRef.current = false;
+      list.scrollTop = jump === "first" ? 0 : Math.max(0, list.scrollHeight - list.clientHeight);
+      const jumped = document.getElementById(
+        `view-option-${visibleViews[viewHighlight]?.id ?? ""}`,
+      );
+      jumped?.scrollIntoView({ block: "nearest" });
+      viewJumpRef.current = null;
+      return;
+    }
+    // While restoring a reopened menu the persisted scroll offset wins.
+    if (restoringViewsScrollRef.current) return;
     const option = document.getElementById(
       `view-option-${visibleViews[viewHighlight]?.id ?? ""}`,
     );
@@ -519,6 +533,42 @@ function PositionsPage() {
     else if (top + VIEW_ROW_HEIGHT > list.scrollTop + list.clientHeight)
       list.scrollTop = top + VIEW_ROW_HEIGHT - list.clientHeight;
   }, [viewsOpen, viewHighlight, viewHighlightActive, visibleViews, VIEW_ROW_HEIGHT]);
+
+  // Keep the highlighted index inside range when the search filter shrinks the
+  // matches, and re-assert a pending Ctrl+Home / Ctrl+End jump against the new list.
+  useEffect(() => {
+    if (!viewsOpen || !viewHighlightActive) return;
+    if (visibleViews.length === 0) return;
+    const clamped = clampHighlight(viewHighlight, visibleViews.length);
+    const target = viewJumpRef.current
+      ? viewJumpRef.current === "first"
+        ? 0
+        : visibleViews.length - 1
+      : clamped;
+    if (target !== viewHighlight) setViewHighlight(target);
+  }, [viewsOpen, viewHighlightActive, viewHighlight, visibleViews.length]);
+
+  // Announce when the filtered list empties out and when matches come back, so the
+  // screen reader hears the state change once (window shifts stay silent).
+  const lastEmptyRef = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!viewsOpen || savedViews.length === 0) {
+      lastEmptyRef.current = null;
+      return;
+    }
+    const empty = visibleViews.length === 0;
+    if (lastEmptyRef.current === empty) return;
+    const first = lastEmptyRef.current === null;
+    lastEmptyRef.current = empty;
+    if (first) return;
+    highlightMovedRef.current = true;
+    setStatusMessage(
+      empty
+        ? `No saved views match “${viewSearch}”. All ${savedViews.length} views are filtered out — press Escape or Alt plus C to clear the filter.`
+        : `${visibleViews.length} saved view${visibleViews.length === 1 ? "" : "s"} match${visibleViews.length === 1 ? "es" : ""} again.`,
+    );
+  }, [viewsOpen, visibleViews.length, savedViews.length, viewSearch, setStatusMessage]);
+
 
   // Announce the highlighted saved view whenever the highlighted index actually
   // changes (Up/Down/Home/End, Alt+1–9), debounced so fast key repeats only
