@@ -305,6 +305,15 @@ function PositionsPage() {
   const viewsEmptyClearRef = useRef<HTMLButtonElement>(null);
   /** True while a reopened Views menu is restoring its persisted scroll offset. */
   const restoringViewsScrollRef = useRef(false);
+  /**
+   * Set when the highlight moved via Ctrl/Cmd+Home or Ctrl/Cmd+End. It forces the
+   * scroll-into-view effect to win over scroll restoration (so the jump survives a
+   * re-render caused by the search filter) and makes reopening the menu return DOM
+   * focus to that saved view row instead of the search box.
+   */
+  const viewJumpRef = useRef<"first" | "last" | null>(null);
+  const focusRowOnOpenRef = useRef(false);
+
   const focusViewSearchRef = useRef<(() => void) | null>(null);
   const restoredViewsMenuRef = useRef(false);
   const viewsContentRef = useRef<HTMLDivElement>(null);
