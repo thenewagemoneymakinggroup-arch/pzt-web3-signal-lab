@@ -1335,6 +1335,17 @@ function PositionsPage() {
         viewsListRef.current.scrollTop = prefs.viewScrollTop;
         setViewsScrollY(prefs.viewScrollTop);
       }
+      // After a Ctrl+Home / Ctrl+End jump, reopening the menu puts the roving
+      // highlight (and aria-activedescendant, which keeps focus in the search box)
+      // back on that exact saved view row and scrolls it into view.
+      if (index >= 0 && focusRowOnOpenRef.current) {
+        const row = document.getElementById(`view-option-${visibleViews[index]!.id}`);
+        if (row) row.scrollIntoView({ block: "nearest" });
+        else if (viewsListRef.current)
+          viewsListRef.current.scrollTop = Math.max(0, index * VIEW_ROW_HEIGHT);
+        restoringViewsScrollRef.current = false;
+        focusRowOnOpenRef.current = false;
+      }
       const restored: string[] = [];
       if (prefs.viewSearch) restored.push(`search “${prefs.viewSearch}”`);
       restored.push(`ordering ${VIEW_SORT_LABELS[prefs.viewSort]}`);
