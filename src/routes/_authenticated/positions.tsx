@@ -2583,7 +2583,7 @@ function PositionsPage() {
                       </div>
                       <div className="flex justify-between gap-2">
                         <dt>Clear filter (empty state)</dt>
-                        <dd className="text-foreground">Alt + C</dd>
+                        <dd className="text-foreground">Alt + C or Escape</dd>
                       </div>
                       <div className="flex justify-between gap-2">
                         <dt>Focus search</dt>
