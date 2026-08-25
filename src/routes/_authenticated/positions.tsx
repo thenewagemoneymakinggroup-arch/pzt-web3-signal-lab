@@ -2674,12 +2674,22 @@ function PositionsPage() {
                       size="sm"
                       variant="outline"
                       className="min-h-11 w-full justify-center sm:min-h-9"
-                      aria-keyshortcuts="Alt+C"
-                      aria-label={`Clear the saved views search “${viewSearch}” and show all ${savedViews.length} saved views. Shortcut: Alt plus C.`}
+                      aria-keyshortcuts="Alt+C Escape"
+                      aria-label={`Clear the saved views search “${viewSearch}” and show all ${savedViews.length} saved views. Shortcuts: Alt plus C, or Escape.`}
                       onClick={clearViewSearch}
                       onKeyDown={(event) => {
-                        if (event.key !== "Escape" && event.key !== "Tab") event.stopPropagation();
+                        if (event.key !== "Tab") event.stopPropagation();
+                        if (event.key === "Escape") {
+                          // Escape in the empty state clears the filter rather than
+                          // closing the whole menu.
+                          event.preventDefault();
+                          clearViewSearch();
+                          setStatusMessage(
+                            `Filter cleared with Escape. ${savedViews.length} saved view${savedViews.length === 1 ? "" : "s"} shown.`,
+                          );
+                        }
                       }}
+
                     >
                       <X aria-hidden className="size-4" />
                       Clear filter and show all views (Alt + C)
