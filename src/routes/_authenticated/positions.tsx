@@ -125,6 +125,7 @@ import {
 import {
   describeSavedView,
   focusTrapNext,
+  clampHighlight,
   nextHighlight,
   shouldAnnounce,
   sortSavedViews,
@@ -305,6 +306,15 @@ function PositionsPage() {
   const viewsEmptyClearRef = useRef<HTMLButtonElement>(null);
   /** True while a reopened Views menu is restoring its persisted scroll offset. */
   const restoringViewsScrollRef = useRef(false);
+  /**
+   * Set when the highlight moved via Ctrl/Cmd+Home or Ctrl/Cmd+End. It forces the
+   * scroll-into-view effect to win over scroll restoration (so the jump survives a
+   * re-render caused by the search filter) and makes reopening the menu return DOM
+   * focus to that saved view row instead of the search box.
+   */
+  const viewJumpRef = useRef<"first" | "last" | null>(null);
+  const focusRowOnOpenRef = useRef(false);
+
   const focusViewSearchRef = useRef<(() => void) | null>(null);
   const restoredViewsMenuRef = useRef(false);
   const viewsContentRef = useRef<HTMLDivElement>(null);
@@ -490,13 +500,27 @@ function PositionsPage() {
   const windowedViews = visibleViews.slice(viewWindow.start, viewWindow.end);
 
   // Keep the highlighted saved view scrolled into view while navigating with
-  // Up/Down/Home/End, including when its row is outside the virtualized window.
+  // Up/Down/PageUp/PageDown/Home/End, including when its row is outside the
+  // virtualized window. A Ctrl+Home / Ctrl+End jump is sticky: it re-applies after
+  // the list re-renders (for example when the search filter changes the matches).
   useEffect(() => {
     if (!viewsOpen || !viewHighlightActive) return;
-    // While restoring a reopened menu the persisted scroll offset wins.
-    if (restoringViewsScrollRef.current) return;
     const list = viewsListRef.current;
     if (!list) return;
+    const jump = viewJumpRef.current;
+    if (jump) {
+      // A jump always wins over scroll restoration.
+      restoringViewsScrollRef.current = false;
+      list.scrollTop = jump === "first" ? 0 : Math.max(0, list.scrollHeight - list.clientHeight);
+      const jumped = document.getElementById(
+        `view-option-${visibleViews[viewHighlight]?.id ?? ""}`,
+      );
+      jumped?.scrollIntoView({ block: "nearest" });
+      viewJumpRef.current = null;
+      return;
+    }
+    // While restoring a reopened menu the persisted scroll offset wins.
+    if (restoringViewsScrollRef.current) return;
     const option = document.getElementById(
       `view-option-${visibleViews[viewHighlight]?.id ?? ""}`,
     );
@@ -510,6 +534,42 @@ function PositionsPage() {
     else if (top + VIEW_ROW_HEIGHT > list.scrollTop + list.clientHeight)
       list.scrollTop = top + VIEW_ROW_HEIGHT - list.clientHeight;
   }, [viewsOpen, viewHighlight, viewHighlightActive, visibleViews, VIEW_ROW_HEIGHT]);
+
+  // Keep the highlighted index inside range when the search filter shrinks the
+  // matches, and re-assert a pending Ctrl+Home / Ctrl+End jump against the new list.
+  useEffect(() => {
+    if (!viewsOpen || !viewHighlightActive) return;
+    if (visibleViews.length === 0) return;
+    const clamped = clampHighlight(viewHighlight, visibleViews.length);
+    const target = viewJumpRef.current
+      ? viewJumpRef.current === "first"
+        ? 0
+        : visibleViews.length - 1
+      : clamped;
+    if (target !== viewHighlight) setViewHighlight(target);
+  }, [viewsOpen, viewHighlightActive, viewHighlight, visibleViews.length]);
+
+  // Announce when the filtered list empties out and when matches come back, so the
+  // screen reader hears the state change once (window shifts stay silent).
+  const lastEmptyRef = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!viewsOpen || savedViews.length === 0) {
+      lastEmptyRef.current = null;
+      return;
+    }
+    const empty = visibleViews.length === 0;
+    if (lastEmptyRef.current === empty) return;
+    const first = lastEmptyRef.current === null;
+    lastEmptyRef.current = empty;
+    if (first) return;
+    highlightMovedRef.current = true;
+    setStatusMessage(
+      empty
+        ? `No saved views match “${viewSearch}”. All ${savedViews.length} views are filtered out — press Escape or Alt plus C to clear the filter.`
+        : `${visibleViews.length} saved view${visibleViews.length === 1 ? "" : "s"} match${visibleViews.length === 1 ? "es" : ""} again.`,
+    );
+  }, [viewsOpen, visibleViews.length, savedViews.length, viewSearch, setStatusMessage]);
+
 
   // Announce the highlighted saved view whenever the highlighted index actually
   // changes (Up/Down/Home/End, Alt+1–9), debounced so fast key repeats only
@@ -1274,6 +1334,17 @@ function PositionsPage() {
       if (viewsListRef.current) {
         viewsListRef.current.scrollTop = prefs.viewScrollTop;
         setViewsScrollY(prefs.viewScrollTop);
+      }
+      // After a Ctrl+Home / Ctrl+End jump, reopening the menu puts the roving
+      // highlight (and aria-activedescendant, which keeps focus in the search box)
+      // back on that exact saved view row and scrolls it into view.
+      if (index >= 0 && focusRowOnOpenRef.current) {
+        const row = document.getElementById(`view-option-${visibleViews[index]!.id}`);
+        if (row) row.scrollIntoView({ block: "nearest" });
+        else if (viewsListRef.current)
+          viewsListRef.current.scrollTop = Math.max(0, index * VIEW_ROW_HEIGHT);
+        restoringViewsScrollRef.current = false;
+        focusRowOnOpenRef.current = false;
       }
       const restored: string[] = [];
       if (prefs.viewSearch) restored.push(`search “${prefs.viewSearch}”`);
@@ -2229,6 +2300,16 @@ function PositionsPage() {
                       }
                       if (event.key === "Escape") {
                         event.preventDefault();
+                        // In the filtered empty state Escape clears the filter
+                        // instead of closing the menu.
+                        if (savedViews.length > 0 && visibleViews.length === 0) {
+                          if (viewsEmptyClearRef.current) viewsEmptyClearRef.current.click();
+                          else clearViewSearch();
+                          setStatusMessage(
+                            `Filter cleared with Escape. ${savedViews.length} saved view${savedViews.length === 1 ? "" : "s"} shown.`,
+                          );
+                          return;
+                        }
                         cancelPendingView();
                         return;
                       }
@@ -2243,11 +2324,14 @@ function PositionsPage() {
                         // Ctrl/Cmd+Home and Ctrl/Cmd+End jump to the first / last
                         // saved view too, even while the list is virtualized.
                         const index = event.key === "Home" ? 0 : visibleViews.length - 1;
+                        viewJumpRef.current = event.key === "Home" ? "first" : "last";
+                        focusRowOnOpenRef.current = true;
                         setViewHighlight(index);
                         setViewHighlightActive(true);
                         // The debounced highlight effect announces the row name.
                         return;
                       }
+
                       if (
                         event.key === "ArrowDown" ||
                         event.key === "ArrowUp" ||
@@ -2499,7 +2583,7 @@ function PositionsPage() {
                       </div>
                       <div className="flex justify-between gap-2">
                         <dt>Clear filter (empty state)</dt>
-                        <dd className="text-foreground">Alt + C</dd>
+                        <dd className="text-foreground">Alt + C or Escape</dd>
                       </div>
                       <div className="flex justify-between gap-2">
                         <dt>Focus search</dt>
@@ -2601,12 +2685,22 @@ function PositionsPage() {
                       size="sm"
                       variant="outline"
                       className="min-h-11 w-full justify-center sm:min-h-9"
-                      aria-keyshortcuts="Alt+C"
-                      aria-label={`Clear the saved views search “${viewSearch}” and show all ${savedViews.length} saved views. Shortcut: Alt plus C.`}
+                      aria-keyshortcuts="Alt+C Escape"
+                      aria-label={`Clear the saved views search “${viewSearch}” and show all ${savedViews.length} saved views. Shortcuts: Alt plus C, or Escape.`}
                       onClick={clearViewSearch}
                       onKeyDown={(event) => {
-                        if (event.key !== "Escape" && event.key !== "Tab") event.stopPropagation();
+                        if (event.key !== "Tab") event.stopPropagation();
+                        if (event.key === "Escape") {
+                          // Escape in the empty state clears the filter rather than
+                          // closing the whole menu.
+                          event.preventDefault();
+                          clearViewSearch();
+                          setStatusMessage(
+                            `Filter cleared with Escape. ${savedViews.length} saved view${savedViews.length === 1 ? "" : "s"} shown.`,
+                          );
+                        }
                       }}
+
                     >
                       <X aria-hidden className="size-4" />
                       Clear filter and show all views (Alt + C)

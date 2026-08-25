@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  clampHighlight,
   nextHighlight,
   shouldAnnounce,
   validateViewName,
@@ -175,5 +176,39 @@ describe("paging navigation across filter and empty-list changes", () => {
     expect(last === 9).toBe(true);
     const first = nextHighlight("PageUp", 0, true, 10, 4);
     expect(first === 0).toBe(true);
+  });
+});
+
+describe("Ctrl+Home / Ctrl+End jumps across filter changes", () => {
+  it("jumps to the first and last match regardless of the current index", () => {
+    expect(nextHighlight("Home", 7, true, 10)).toBe(0);
+    expect(nextHighlight("End", 0, true, 10)).toBe(9);
+    // Works without an active highlight too.
+    expect(nextHighlight("Home", 0, false, 10)).toBe(0);
+    expect(nextHighlight("End", 0, false, 10)).toBe(9);
+  });
+
+  it("clamps an out-of-range highlight after the search filter narrows the list", () => {
+    expect(clampHighlight(9, 3)).toBe(2);
+    expect(clampHighlight(0, 3)).toBe(0);
+    expect(clampHighlight(-4, 3)).toBe(0);
+    expect(clampHighlight(2, 3)).toBe(2);
+  });
+
+  it("resolves End against the filtered count, not the previous one", () => {
+    // Was 20 matches with the highlight at 19; filter now leaves 4.
+    const clamped = clampHighlight(19, 4);
+    expect(clamped).toBe(3);
+    expect(nextHighlight("End", clamped, true, 4)).toBe(3);
+    expect(nextHighlight("Home", clamped, true, 4)).toBe(0);
+  });
+
+  it("collapses to index 0 while the list is empty and re-resolves once matches return", () => {
+    expect(clampHighlight(5, 0)).toBe(0);
+    expect(nextHighlight("End", 5, true, 0)).toBe(0);
+    expect(nextHighlight("Home", 5, true, 0)).toBe(0);
+    // Filter cleared: 12 matches again.
+    expect(nextHighlight("End", 0, true, 12)).toBe(11);
+    expect(clampHighlight(11, 12)).toBe(11);
   });
 });
