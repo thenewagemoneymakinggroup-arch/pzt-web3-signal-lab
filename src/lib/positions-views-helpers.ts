@@ -44,6 +44,41 @@ export function clampHighlight(index: number, count: number): number {
   return Math.min(Math.floor(index), count - 1);
 }
 
+/**
+ * aria-live text for the highlighted saved view: always states the position
+ * ("X of Y") so paging, Home/End and Ctrl+Home/Ctrl+End keep context.
+ */
+export function highlightAnnouncement(index: number, count: number, name: string): string {
+  return `Saved view ${index + 1} of ${count}: “${name}”. Press Enter to apply it.`;
+}
+
+/**
+ * aria-live text when PageUp / PageDown (or a jump) clamps at an edge: names the
+ * edge and repeats the position so the listener knows nothing moved.
+ */
+export function edgeAnnouncement(
+  edge: "start" | "end",
+  index: number,
+  count: number,
+  name: string,
+): string {
+  return edge === "end"
+    ? `End of the saved views list. Saved view ${index + 1} of ${count}: “${name}” is the last one.`
+    : `Beginning of the saved views list. Saved view ${index + 1} of ${count}: “${name}” is the first one.`;
+}
+
+/** aria-live text for the empty ↔ non-empty transitions of the filtered list. */
+export function emptyStateAnnouncement(
+  empty: boolean,
+  matches: number,
+  total: number,
+  search: string,
+): string {
+  return empty
+    ? `No saved views match “${search}”. All ${total} views are filtered out — press Escape or Alt plus C to clear the filter.`
+    : `${matches} saved view${matches === 1 ? "" : "s"} match${matches === 1 ? "es" : ""} again.`;
+}
+
 export type ViewNameCheck = { ok: true; name: string } | { ok: false; error: string };
 
 /**
