@@ -125,6 +125,7 @@ import {
 import {
   describeSavedView,
   focusTrapNext,
+  clampHighlight,
   nextHighlight,
   shouldAnnounce,
   sortSavedViews,

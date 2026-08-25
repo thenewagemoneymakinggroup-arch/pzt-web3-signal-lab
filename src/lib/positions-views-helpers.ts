@@ -34,6 +34,16 @@ export function nextHighlight(
   return Math.max(0, Math.min(count - 1, current + delta));
 }
 
+/**
+ * Keeps a roving highlight index inside the current result list. Used when the
+ * search filter shrinks the matches so the highlight never points past the end.
+ */
+export function clampHighlight(index: number, count: number): number {
+  if (count <= 0) return 0;
+  if (!Number.isFinite(index) || index < 0) return 0;
+  return Math.min(Math.floor(index), count - 1);
+}
+
 export type ViewNameCheck = { ok: true; name: string } | { ok: false; error: string };
 
 /**
