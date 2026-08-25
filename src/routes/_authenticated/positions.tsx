@@ -2289,6 +2289,16 @@ function PositionsPage() {
                       }
                       if (event.key === "Escape") {
                         event.preventDefault();
+                        // In the filtered empty state Escape clears the filter
+                        // instead of closing the menu.
+                        if (savedViews.length > 0 && visibleViews.length === 0) {
+                          if (viewsEmptyClearRef.current) viewsEmptyClearRef.current.click();
+                          else clearViewSearch();
+                          setStatusMessage(
+                            `Filter cleared with Escape. ${savedViews.length} saved view${savedViews.length === 1 ? "" : "s"} shown.`,
+                          );
+                          return;
+                        }
                         cancelPendingView();
                         return;
                       }
@@ -2303,11 +2313,14 @@ function PositionsPage() {
                         // Ctrl/Cmd+Home and Ctrl/Cmd+End jump to the first / last
                         // saved view too, even while the list is virtualized.
                         const index = event.key === "Home" ? 0 : visibleViews.length - 1;
+                        viewJumpRef.current = event.key === "Home" ? "first" : "last";
+                        focusRowOnOpenRef.current = true;
                         setViewHighlight(index);
                         setViewHighlightActive(true);
                         // The debounced highlight effect announces the row name.
                         return;
                       }
+
                       if (
                         event.key === "ArrowDown" ||
                         event.key === "ArrowUp" ||
