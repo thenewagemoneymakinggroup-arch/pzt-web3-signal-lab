@@ -2127,6 +2127,17 @@ function PositionsPage() {
 
                 onEscapeKeyDown={(event) => {
                   event.preventDefault();
+                  // In the filtered empty state Escape clears the filter and keeps the
+                  // menu open; otherwise it closes the menu and returns focus to the
+                  // Views trigger button.
+                  if (savedViews.length > 0 && visibleViews.length === 0) {
+                    if (viewsEmptyClearRef.current) viewsEmptyClearRef.current.click();
+                    else clearViewSearch();
+                    setStatusMessage(
+                      `Filter cleared with Escape. ${savedViews.length} saved view${savedViews.length === 1 ? "" : "s"} shown.`,
+                    );
+                    return;
+                  }
                   cancelPendingView();
                 }}
                 onKeyDown={(event) => {
