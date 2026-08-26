@@ -2368,9 +2368,12 @@ function PositionsPage() {
                         if (paging && viewHighlightActive && next === viewHighlight) {
                           highlightMovedRef.current = true;
                           setStatusMessage(
-                            event.key === "PageDown"
-                              ? `End of the saved views list. “${visibleViews[next]?.name ?? ""}” is the last of ${visibleViews.length}.`
-                              : `Beginning of the saved views list. “${visibleViews[next]?.name ?? ""}” is the first of ${visibleViews.length}.`,
+                            edgeAnnouncement(
+                              event.key === "PageDown" ? "end" : "start",
+                              next,
+                              visibleViews.length,
+                              visibleViews[next]?.name ?? "",
+                            ),
                           );
                           return;
                         }
