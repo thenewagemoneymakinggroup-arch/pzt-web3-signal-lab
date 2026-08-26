@@ -2860,6 +2860,9 @@ function PositionsPage() {
                             className={cn(
                               "min-h-11 min-w-0 flex-1 sm:min-h-9",
                               "motion-safe:transition-colors motion-reduce:transition-none",
+                              // Keyboard users must always see exactly where focus is.
+                              "outline-none focus:ring-2 focus:ring-gold focus:ring-offset-1 focus:ring-offset-background",
+                              "focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-1 focus-visible:ring-offset-background",
                               view.name === lastAppliedViewName &&
                                 "text-primary ring-1 ring-inset ring-primary/50",
                               viewHighlightActive &&
@@ -2871,6 +2874,45 @@ function PositionsPage() {
                             aria-selected={viewHighlightActive && viewIndex === viewHighlight}
                             aria-label={`Apply saved view ${view.name}${selectedViewIds.includes(view.id) ? ". Selected for bulk actions" : ""}${viewIndex < 9 ? `. Shortcut Alt plus ${viewIndex + 1}` : ""}${view.name === lastAppliedViewName ? ". Last applied view" : ""}${cycleIndex === viewIndex ? ". Currently focused by keyboard cycle" : ""}`}
                             aria-current={activeViewId === view.id ? "true" : undefined}
+                            onFocus={() => {
+                              // Keep the roving highlight in sync with DOM focus so
+                              // Up/Down always continues from the focused row.
+                              setViewHighlight(viewIndex);
+                              setViewHighlightActive(true);
+                            }}
+                            onKeyDown={(event) => {
+                              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                const next = nextHighlight(
+                                  event.key,
+                                  viewIndex,
+                                  true,
+                                  visibleViews.length,
+                                  1,
+                                );
+                                setViewHighlight(next);
+                                setViewHighlightActive(true);
+                                const target = visibleViews[next];
+                                if (target) {
+                                  requestAnimationFrame(() => {
+                                    document
+                                      .getElementById(`view-option-${target.id}`)
+                                      ?.focus();
+                                  });
+                                }
+                                return;
+                              }
+                              if (event.key === "Enter" || event.key === " ") {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                setViewsOpen(false);
+                                applyView(view.id);
+                                setStatusMessage(
+                                  `Saved view “${view.name}” applied with ${event.key === "Enter" ? "Enter" : "Space"}. Filters, sort order, and visible columns updated. Undo is available.`,
+                                );
+                              }
+                            }}
                             onSelect={() => applyView(view.id)}
                           >
                             <span className="flex min-w-0 items-center gap-1">
