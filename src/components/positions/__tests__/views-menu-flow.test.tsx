@@ -197,7 +197,7 @@ describe("Views menu end-to-end flow", () => {
     await user.click(trigger);
     await user.click(screen.getByRole("button", { name: "Close" }));
     expect(trigger).toHaveFocus();
-    expect(screen.getByRole("status")).toHaveTextContent(/Focus returned to the Views button/);
+    expect(screen.queryByRole("group", { name: "Saved views" })).not.toBeInTheDocument();
   });
 
   it("keeps Tab focus inside the menu while it is open", async () => {
