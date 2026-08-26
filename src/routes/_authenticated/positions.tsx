@@ -567,9 +567,7 @@ function PositionsPage() {
     if (first) return;
     highlightMovedRef.current = true;
     setStatusMessage(
-      empty
-        ? `No saved views match “${viewSearch}”. All ${savedViews.length} views are filtered out — press Escape or Alt plus C to clear the filter.`
-        : `${visibleViews.length} saved view${visibleViews.length === 1 ? "" : "s"} match${visibleViews.length === 1 ? "es" : ""} again.`,
+      emptyStateAnnouncement(empty, visibleViews.length, savedViews.length, viewSearch),
     );
   }, [viewsOpen, visibleViews.length, savedViews.length, viewSearch, setStatusMessage]);
 
