@@ -589,7 +589,7 @@ function PositionsPage() {
     if (!view) return;
     const timer = window.setTimeout(() => {
       setStatusMessage(
-        `Saved view ${viewHighlight + 1} of ${visibleViews.length}: “${view.name}”. Press Enter to apply it.`,
+        highlightAnnouncement(viewHighlight, visibleViews.length, view.name),
       );
       highlightMovedRef.current = false;
     }, 120);
