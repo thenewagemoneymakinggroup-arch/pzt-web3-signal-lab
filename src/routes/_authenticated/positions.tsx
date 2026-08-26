@@ -124,8 +124,11 @@ import {
 } from "@/lib/positions-views-io";
 import {
   describeSavedView,
+  edgeAnnouncement,
+  emptyStateAnnouncement,
   focusTrapNext,
   clampHighlight,
+  highlightAnnouncement,
   nextHighlight,
   shouldAnnounce,
   sortSavedViews,
@@ -564,9 +567,7 @@ function PositionsPage() {
     if (first) return;
     highlightMovedRef.current = true;
     setStatusMessage(
-      empty
-        ? `No saved views match “${viewSearch}”. All ${savedViews.length} views are filtered out — press Escape or Alt plus C to clear the filter.`
-        : `${visibleViews.length} saved view${visibleViews.length === 1 ? "" : "s"} match${visibleViews.length === 1 ? "es" : ""} again.`,
+      emptyStateAnnouncement(empty, visibleViews.length, savedViews.length, viewSearch),
     );
   }, [viewsOpen, visibleViews.length, savedViews.length, viewSearch, setStatusMessage]);
 
@@ -588,7 +589,7 @@ function PositionsPage() {
     if (!view) return;
     const timer = window.setTimeout(() => {
       setStatusMessage(
-        `Saved view ${viewHighlight + 1} of ${visibleViews.length}: “${view.name}”. Press Enter to apply it.`,
+        highlightAnnouncement(viewHighlight, visibleViews.length, view.name),
       );
       highlightMovedRef.current = false;
     }, 120);
@@ -2126,6 +2127,17 @@ function PositionsPage() {
 
                 onEscapeKeyDown={(event) => {
                   event.preventDefault();
+                  // In the filtered empty state Escape clears the filter and keeps the
+                  // menu open; otherwise it closes the menu and returns focus to the
+                  // Views trigger button.
+                  if (savedViews.length > 0 && visibleViews.length === 0) {
+                    if (viewsEmptyClearRef.current) viewsEmptyClearRef.current.click();
+                    else clearViewSearch();
+                    setStatusMessage(
+                      `Filter cleared with Escape. ${savedViews.length} saved view${savedViews.length === 1 ? "" : "s"} shown.`,
+                    );
+                    return;
+                  }
                   cancelPendingView();
                 }}
                 onKeyDown={(event) => {
@@ -2367,9 +2379,12 @@ function PositionsPage() {
                         if (paging && viewHighlightActive && next === viewHighlight) {
                           highlightMovedRef.current = true;
                           setStatusMessage(
-                            event.key === "PageDown"
-                              ? `End of the saved views list. “${visibleViews[next]?.name ?? ""}” is the last of ${visibleViews.length}.`
-                              : `Beginning of the saved views list. “${visibleViews[next]?.name ?? ""}” is the first of ${visibleViews.length}.`,
+                            edgeAnnouncement(
+                              event.key === "PageDown" ? "end" : "start",
+                              next,
+                              visibleViews.length,
+                              visibleViews[next]?.name ?? "",
+                            ),
                           );
                           return;
                         }
