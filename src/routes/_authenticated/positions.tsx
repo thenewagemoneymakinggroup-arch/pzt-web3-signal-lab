@@ -2078,6 +2078,7 @@ function PositionsPage() {
                   ref={viewsTriggerRef}
                   size="sm"
                   variant="outline"
+                  className="focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
                   title="Saved views (Ctrl/Cmd + Shift + V)"
                   aria-label="Saved views. Shortcut: Control or Command plus Shift plus V. Alt plus a number applies that saved view."
                 >

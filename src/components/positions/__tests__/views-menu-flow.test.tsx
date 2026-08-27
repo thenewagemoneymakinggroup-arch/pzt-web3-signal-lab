@@ -32,12 +32,18 @@ function ViewsMenuFlow() {
   const [active, setActive] = useState(false);
   const [status, setStatus] = useState("");
   const [log, setLog] = useState<string[]>([]);
+  const [applied, setApplied] = useState("");
   const lastEmptyRef = useRef<boolean | null>(null);
 
   const matches = NAMES.filter((n) => n.toLowerCase().includes(search.trim().toLowerCase()));
   const empty = matches.length === 0;
 
+  const lastAnnouncedRef = useRef("");
   const announce = (text: string) => {
+    // Deduplicate identical consecutive announcements so rapid key repeats do
+    // not make the screen reader repeat itself.
+    if (lastAnnouncedRef.current === text) return;
+    lastAnnouncedRef.current = text;
     setStatus(text);
     setLog((prev) => [...prev, text]);
   };
@@ -99,6 +105,7 @@ function ViewsMenuFlow() {
       );
       return;
     }
+    if (active && next === highlight) return; // index unchanged: stay silent
     setActive(true);
     setHighlight(next);
     announce(highlightAnnouncement(next, matches.length, matches[next] ?? ""));
@@ -134,6 +141,20 @@ function ViewsMenuFlow() {
             if (event.key === "Home" || event.key === "End") {
               event.preventDefault();
               move(event.key);
+              return;
+            }
+            if (event.key === "Enter" || event.key === " ") {
+              // Space must still type a space inside the search box.
+              if (event.key === " " && (event.target as HTMLElement).tagName === "INPUT")
+                return;
+              if (empty || !active) return;
+              event.preventDefault();
+              setApplied(matches[highlight] ?? "");
+              announce(
+                `Saved view “${matches[highlight]}” applied with ${
+                  event.key === "Enter" ? "Enter" : "Space"
+                }. Filters, sort order, and visible columns updated.`,
+              );
               return;
             }
             if (
@@ -175,6 +196,7 @@ function ViewsMenuFlow() {
           <p role="status" aria-live="polite">
             {status}
           </p>
+          <p data-testid="applied">{applied}</p>
           <ul data-testid="log">
             {log.map((entry, i) => (
               <li key={`${entry}-${i}`}>{entry}</li>
@@ -287,5 +309,48 @@ describe("Views menu end-to-end flow", () => {
     await user.keyboard("{Control>}{End}{/Control}");
     await user.type(search, "View 01");
     expect(screen.getByTestId("view-row-View 01")).toHaveAttribute("aria-current", "true");
+  });
+
+  it("changes the highlight with Up/Down and applies the view with Enter", async () => {
+    const user = userEvent.setup();
+    render(<ViewsMenuFlow />);
+    await user.click(screen.getByRole("button", { name: "Views" }));
+    const search = screen.getByLabelText("Search saved views");
+    await user.click(search);
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    expect(screen.getByTestId("view-row-View 02")).toHaveAttribute("aria-current", "true");
+    await user.keyboard("{ArrowUp}");
+    expect(screen.getByTestId("view-row-View 01")).toHaveAttribute("aria-current", "true");
+    await user.keyboard("{Enter}");
+    expect(screen.getByTestId("applied")).toHaveTextContent("View 01");
+    expect(logEntries().at(-1)).toContain("applied with Enter");
+  });
+
+  it("does not duplicate X of Y announcements on rapid PageDown/PageUp after a filter change", async () => {
+    const user = userEvent.setup();
+    render(<ViewsMenuFlow />);
+    await user.click(screen.getByRole("button", { name: "Views" }));
+    const search = screen.getByLabelText("Search saved views");
+    await user.type(search, "View 1");
+    await user.keyboard("{PageDown}{PageDown}{PageDown}{PageDown}{PageUp}{PageUp}{PageUp}");
+    const entries = logEntries().filter((e) => e.startsWith("Saved view"));
+    expect(entries.length).toBeGreaterThan(0);
+    entries.forEach((entry, i) => {
+      if (i > 0) expect(entry).not.toBe(entries[i - 1]);
+    });
+  });
+
+  it("does not duplicate announcements on rapid Home/End after a filter change", async () => {
+    const user = userEvent.setup();
+    render(<ViewsMenuFlow />);
+    await user.click(screen.getByRole("button", { name: "Views" }));
+    const search = screen.getByLabelText("Search saved views");
+    await user.type(search, "View 2");
+    await user.keyboard("{End}{End}{End}{Home}{Home}{End}");
+    const entries = logEntries();
+    entries.forEach((entry, i) => {
+      if (i > 0) expect(entry).not.toBe(entries[i - 1]);
+    });
+    expect(entries.filter((e) => e.includes("Saved view 1 of")).length).toBeLessThanOrEqual(1);
   });
 });
