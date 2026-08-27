@@ -803,6 +803,25 @@ function PositionsPage() {
     });
   };
 
+  /** Last saved view activated with Enter/Space, so repeats stay silent. */
+  const lastActivatedViewRef = useRef<string | null>(null);
+
+  /**
+   * Applies a saved view from a keyboard activation. The aria-live confirmation
+   * only fires when the activated view actually changes, so rapid repeated
+   * Enter/Space presses on the same highlighted row announce once.
+   */
+  const activateView = (id: string, name: string, via: "Enter" | "Space") => {
+    setViewsOpen(false);
+    const changed = lastActivatedViewRef.current !== id;
+    lastActivatedViewRef.current = id;
+    applyView(id);
+    if (!changed) return;
+    setStatusMessage(
+      `Saved view “${name}” applied with ${via}. Filters, sort order, and visible columns updated. Undo is available.`,
+    );
+  };
+
   const applyView = (id: string) => {
     const view = savedViews.find((v) => v.id === id);
     if (!view) return;
@@ -2353,9 +2372,9 @@ function PositionsPage() {
                       ) {
                         event.preventDefault();
                         if (visibleViews.length === 0) {
-                          setStatusMessage(
-                            `No saved views match “${viewSearch}”. Nothing to highlight — press Alt plus C to clear the filter.`,
-                          );
+                          // Filtered empty state: nothing to highlight, focus stays
+                          // in the search box and the message dedupes on repeats.
+                          setStatusMessage(EMPTY_VIEWS_MESSAGE);
                           return;
                         }
                         const listHeight = viewsListRef.current?.clientHeight ?? 256;
@@ -2374,6 +2393,25 @@ function PositionsPage() {
                           pageSize,
                         );
                         const paging = event.key === "PageDown" || event.key === "PageUp";
+                        // Up/Down clamp at both ends instead of wrapping.
+                        if (
+                          !paging &&
+                          viewHighlightActive &&
+                          ((event.key === "ArrowDown" &&
+                            viewHighlight >= visibleViews.length - 1) ||
+                            (event.key === "ArrowUp" && viewHighlight <= 0))
+                        ) {
+                          highlightMovedRef.current = true;
+                          setStatusMessage(
+                            edgeAnnouncement(
+                              event.key === "ArrowDown" ? "end" : "start",
+                              viewHighlight,
+                              visibleViews.length,
+                              visibleViews[viewHighlight]?.name ?? "",
+                            ),
+                          );
+                          return;
+                        }
                         // Paging clamps at both ends: when the index cannot move we
                         // say so once instead of re-reading the same row name, and we
                         // keep the window-shift announcement suppressed.
@@ -2401,16 +2439,11 @@ function PositionsPage() {
                           ? visibleViews[viewHighlight]
                           : undefined;
                         if (target) {
-                          setViewsOpen(false);
-                          applyView(target.id);
-                          // Re-announce after applyView so the name is the last thing read out.
-                          setStatusMessage(
-                            `Applied saved view “${target.name}” with Enter. Filters, sort order, and visible columns updated. Undo is available.`,
-                          );
+                          activateView(target.id, target.name, "Enter");
                         } else {
                           setStatusMessage(
                             visibleViews.length === 0
-                              ? `No saved views match “${viewSearch}”. Apply is unavailable.`
+                              ? EMPTY_VIEWS_MESSAGE
                               : "Apply is unavailable until a saved view is highlighted. Use the Up or Down arrow keys to highlight a view, then press Enter.",
                           );
                         }
@@ -2885,13 +2918,25 @@ function PositionsPage() {
                               if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                                 event.preventDefault();
                                 event.stopPropagation();
-                                const next = nextHighlight(
-                                  event.key,
-                                  viewIndex,
-                                  true,
-                                  visibleViews.length,
-                                  1,
-                                );
+                                // Arrows clamp at both ends: at an edge we announce
+                                // "beginning/end of list" once and keep focus put.
+                                const atEdge =
+                                  event.key === "ArrowDown"
+                                    ? viewIndex >= visibleViews.length - 1
+                                    : viewIndex <= 0;
+                                if (atEdge) {
+                                  highlightMovedRef.current = true;
+                                  setStatusMessage(
+                                    edgeAnnouncement(
+                                      event.key === "ArrowDown" ? "end" : "start",
+                                      viewIndex,
+                                      visibleViews.length,
+                                      view.name,
+                                    ),
+                                  );
+                                  return;
+                                }
+                                const next = viewIndex + (event.key === "ArrowDown" ? 1 : -1);
                                 setViewHighlight(next);
                                 setViewHighlightActive(true);
                                 const target = visibleViews[next];
@@ -2907,10 +2952,10 @@ function PositionsPage() {
                               if (event.key === "Enter" || event.key === " ") {
                                 event.preventDefault();
                                 event.stopPropagation();
-                                setViewsOpen(false);
-                                applyView(view.id);
-                                setStatusMessage(
-                                  `Saved view “${view.name}” applied with ${event.key === "Enter" ? "Enter" : "Space"}. Filters, sort order, and visible columns updated. Undo is available.`,
+                                activateView(
+                                  view.id,
+                                  view.name,
+                                  event.key === "Enter" ? "Enter" : "Space",
                                 );
                               }
                             }}
