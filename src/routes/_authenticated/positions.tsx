@@ -803,6 +803,25 @@ function PositionsPage() {
     });
   };
 
+  /** Last saved view activated with Enter/Space, so repeats stay silent. */
+  const lastActivatedViewRef = useRef<string | null>(null);
+
+  /**
+   * Applies a saved view from a keyboard activation. The aria-live confirmation
+   * only fires when the activated view actually changes, so rapid repeated
+   * Enter/Space presses on the same highlighted row announce once.
+   */
+  const activateView = (id: string, name: string, via: "Enter" | "Space") => {
+    setViewsOpen(false);
+    const changed = lastActivatedViewRef.current !== id;
+    lastActivatedViewRef.current = id;
+    applyView(id);
+    if (!changed) return;
+    setStatusMessage(
+      `Saved view “${name}” applied with ${via}. Filters, sort order, and visible columns updated. Undo is available.`,
+    );
+  };
+
   const applyView = (id: string) => {
     const view = savedViews.find((v) => v.id === id);
     if (!view) return;
