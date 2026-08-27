@@ -2885,13 +2885,25 @@ function PositionsPage() {
                               if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                                 event.preventDefault();
                                 event.stopPropagation();
-                                const next = nextHighlight(
-                                  event.key,
-                                  viewIndex,
-                                  true,
-                                  visibleViews.length,
-                                  1,
-                                );
+                                // Arrows clamp at both ends: at an edge we announce
+                                // "beginning/end of list" once and keep focus put.
+                                const atEdge =
+                                  event.key === "ArrowDown"
+                                    ? viewIndex >= visibleViews.length - 1
+                                    : viewIndex <= 0;
+                                if (atEdge) {
+                                  highlightMovedRef.current = true;
+                                  setStatusMessage(
+                                    edgeAnnouncement(
+                                      event.key === "ArrowDown" ? "end" : "start",
+                                      viewIndex,
+                                      visibleViews.length,
+                                      view.name,
+                                    ),
+                                  );
+                                  return;
+                                }
+                                const next = viewIndex + (event.key === "ArrowDown" ? 1 : -1);
                                 setViewHighlight(next);
                                 setViewHighlightActive(true);
                                 const target = visibleViews[next];
@@ -2907,10 +2919,10 @@ function PositionsPage() {
                               if (event.key === "Enter" || event.key === " ") {
                                 event.preventDefault();
                                 event.stopPropagation();
-                                setViewsOpen(false);
-                                applyView(view.id);
-                                setStatusMessage(
-                                  `Saved view “${view.name}” applied with ${event.key === "Enter" ? "Enter" : "Space"}. Filters, sort order, and visible columns updated. Undo is available.`,
+                                activateView(
+                                  view.id,
+                                  view.name,
+                                  event.key === "Enter" ? "Enter" : "Space",
                                 );
                               }
                             }}
