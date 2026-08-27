@@ -2372,9 +2372,9 @@ function PositionsPage() {
                       ) {
                         event.preventDefault();
                         if (visibleViews.length === 0) {
-                          setStatusMessage(
-                            `No saved views match “${viewSearch}”. Nothing to highlight — press Alt plus C to clear the filter.`,
-                          );
+                          // Filtered empty state: nothing to highlight, focus stays
+                          // in the search box and the message dedupes on repeats.
+                          setStatusMessage(EMPTY_VIEWS_MESSAGE);
                           return;
                         }
                         const listHeight = viewsListRef.current?.clientHeight ?? 256;
@@ -2393,6 +2393,25 @@ function PositionsPage() {
                           pageSize,
                         );
                         const paging = event.key === "PageDown" || event.key === "PageUp";
+                        // Up/Down clamp at both ends instead of wrapping.
+                        if (
+                          !paging &&
+                          viewHighlightActive &&
+                          ((event.key === "ArrowDown" &&
+                            viewHighlight >= visibleViews.length - 1) ||
+                            (event.key === "ArrowUp" && viewHighlight <= 0))
+                        ) {
+                          highlightMovedRef.current = true;
+                          setStatusMessage(
+                            edgeAnnouncement(
+                              event.key === "ArrowDown" ? "end" : "start",
+                              viewHighlight,
+                              visibleViews.length,
+                              visibleViews[viewHighlight]?.name ?? "",
+                            ),
+                          );
+                          return;
+                        }
                         // Paging clamps at both ends: when the index cannot move we
                         // say so once instead of re-reading the same row name, and we
                         // keep the window-shift announcement suppressed.
@@ -2420,16 +2439,11 @@ function PositionsPage() {
                           ? visibleViews[viewHighlight]
                           : undefined;
                         if (target) {
-                          setViewsOpen(false);
-                          applyView(target.id);
-                          // Re-announce after applyView so the name is the last thing read out.
-                          setStatusMessage(
-                            `Applied saved view “${target.name}” with Enter. Filters, sort order, and visible columns updated. Undo is available.`,
-                          );
+                          activateView(target.id, target.name, "Enter");
                         } else {
                           setStatusMessage(
                             visibleViews.length === 0
-                              ? `No saved views match “${viewSearch}”. Apply is unavailable.`
+                              ? EMPTY_VIEWS_MESSAGE
                               : "Apply is unavailable until a saved view is highlighted. Use the Up or Down arrow keys to highlight a view, then press Enter.",
                           );
                         }
