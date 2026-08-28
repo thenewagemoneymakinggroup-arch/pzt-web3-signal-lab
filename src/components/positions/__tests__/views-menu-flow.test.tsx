@@ -168,8 +168,12 @@ function ViewsMenuFlow() {
             }
           }}
         >
+          <p id="views-help">
+            Use Up and Down to highlight a saved view, then press Enter or Space to apply it.
+          </p>
           <input
             aria-label="Search saved views"
+            aria-describedby="views-help"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -179,7 +183,14 @@ function ViewsMenuFlow() {
                 key={name}
                 type="button"
                 data-testid={`view-row-${name}`}
+                aria-describedby="views-help"
                 aria-current={active && index === highlight ? "true" : undefined}
+                onMouseEnter={() => {
+                  // Hover moves the highlight silently — no aria-live message.
+                  if (active && highlight === index) return;
+                  setActive(true);
+                  setHighlight(index);
+                }}
               >
                 {name}
               </button>
