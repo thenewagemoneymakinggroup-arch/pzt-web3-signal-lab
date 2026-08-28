@@ -2313,6 +2313,10 @@ function PositionsPage() {
                 }}
               >
                 <DropdownMenuLabel>Saved views</DropdownMenuLabel>
+                <p id="views-help" className="text-support px-2 pb-1 text-muted-foreground">
+                  Use Up and Down to highlight a saved view, then press Enter or Space to apply
+                  it.
+                </p>
                 <div className="px-2 pb-2">
                   <Label htmlFor="view-filter" className="sr-only">
                     Search saved views by name
@@ -2325,7 +2329,7 @@ function PositionsPage() {
                     className="h-9"
                     placeholder="Find a view…"
                     aria-label="Search saved views by name. Press slash to return here, Escape to close the menu."
-                    aria-describedby="view-filter-count view-preview"
+                    aria-describedby="views-help view-filter-count view-preview"
                     aria-activedescendant={
                       viewHighlightActive && visibleViews[viewHighlight]
                         ? `view-option-${visibleViews[viewHighlight]!.id}`
