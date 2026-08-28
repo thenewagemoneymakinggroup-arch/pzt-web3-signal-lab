@@ -112,9 +112,21 @@ function ViewsMenuFlow() {
   };
 
   return (
-    <div>
+    <div
+      onMouseDown={(event) => {
+        // Outside click (anywhere that is not the menu or the trigger) closes the
+        // menu and hands keyboard focus back to the Views button.
+        if (!open) return;
+        const target = event.target as Node;
+        if (contentRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
+        closeMenu();
+      }}
+    >
       <button ref={triggerRef} type="button" onClick={() => setOpen(true)}>
         Views
+      </button>
+      <button type="button" data-testid="outside">
+        Outside the menu
       </button>
       {open && (
         <div
