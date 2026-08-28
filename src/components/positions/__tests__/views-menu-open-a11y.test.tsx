@@ -171,7 +171,8 @@ describe("Open Views menu accessibility", () => {
     render(<OpenViewsMenu />);
     screen.getByRole("searchbox", { name: /search saved views/i }).focus();
 
-    await user.keyboard("{ArrowUp}{ArrowUp}{ArrowUp}");
+    // Down to the last row, then extra Downs clamp there and announce once.
+    await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}");
     expect(screen.getByRole("status")).toHaveTextContent(/End of the saved views list/);
     expect(entries().filter((e) => /End of the saved views list/.test(e))).toHaveLength(1);
 
