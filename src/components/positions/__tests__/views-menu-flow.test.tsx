@@ -112,9 +112,21 @@ function ViewsMenuFlow() {
   };
 
   return (
-    <div>
+    <div
+      onMouseDown={(event) => {
+        // Outside click (anywhere that is not the menu or the trigger) closes the
+        // menu and hands keyboard focus back to the Views button.
+        if (!open) return;
+        const target = event.target as Node;
+        if (contentRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
+        closeMenu();
+      }}
+    >
       <button ref={triggerRef} type="button" onClick={() => setOpen(true)}>
         Views
+      </button>
+      <button type="button" data-testid="outside">
+        Outside the menu
       </button>
       {open && (
         <div
@@ -168,8 +180,12 @@ function ViewsMenuFlow() {
             }
           }}
         >
+          <p id="views-help">
+            Use Up and Down to highlight a saved view, then press Enter or Space to apply it.
+          </p>
           <input
             aria-label="Search saved views"
+            aria-describedby="views-help"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -179,7 +195,14 @@ function ViewsMenuFlow() {
                 key={name}
                 type="button"
                 data-testid={`view-row-${name}`}
+                aria-describedby="views-help"
                 aria-current={active && index === highlight ? "true" : undefined}
+                onMouseEnter={() => {
+                  // Hover moves the highlight silently — no aria-live message.
+                  if (active && highlight === index) return;
+                  setActive(true);
+                  setHighlight(index);
+                }}
               >
                 {name}
               </button>
@@ -352,5 +375,95 @@ describe("Views menu end-to-end flow", () => {
       if (i > 0) expect(entry).not.toBe(entries[i - 1]);
     });
     expect(entries.filter((e) => e.includes("Saved view 1 of")).length).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("Views menu help text, hover and outside click", () => {
+  it("describes Up/Down highlight and Enter/Space apply via aria-describedby", async () => {
+    const user = userEvent.setup();
+    render(<ViewsMenuFlow />);
+    await user.click(screen.getByRole("button", { name: "Views" }));
+
+    const search = screen.getByLabelText("Search saved views");
+    expect(search).toHaveAttribute("aria-describedby", expect.stringContaining("views-help"));
+    const help = document.getElementById("views-help");
+    expect(help).toHaveTextContent(
+      /Use Up and Down to highlight a saved view, then press Enter or Space to apply it\./,
+    );
+    expect(screen.getByTestId("view-row-View 01")).toHaveAttribute(
+      "aria-describedby",
+      "views-help",
+    );
+  });
+
+  it("hover moves the highlight without any aria-live announcement", async () => {
+    const user = userEvent.setup();
+    render(<ViewsMenuFlow />);
+    await user.click(screen.getByRole("button", { name: "Views" }));
+
+    await user.hover(screen.getByTestId("view-row-View 03"));
+    expect(screen.getByTestId("view-row-View 03")).toHaveAttribute("aria-current", "true");
+    expect(logEntries()).toHaveLength(0);
+
+    // Re-hovering the same row and a neighbour never emits "Saved view X of Y".
+    await user.hover(screen.getByTestId("view-row-View 03"));
+    await user.hover(screen.getByTestId("view-row-View 04"));
+    expect(screen.getByTestId("view-row-View 04")).toHaveAttribute("aria-current", "true");
+    expect(logEntries().filter((e) => e.startsWith("Saved view"))).toHaveLength(0);
+
+    // Keyboard navigation still announces once, from the hovered position.
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("status")).toHaveTextContent("Saved view 5 of 40: “View 05”");
+    expect(logEntries().filter((e) => e.startsWith("Saved view"))).toHaveLength(1);
+  });
+
+  it("clicking outside closes the menu and returns focus to the Views trigger", async () => {
+    const user = userEvent.setup();
+    render(<ViewsMenuFlow />);
+    const trigger = screen.getByRole("button", { name: "Views" });
+    await user.click(trigger);
+    expect(screen.getByRole("group", { name: "Saved views" })).toBeInTheDocument();
+
+    await user.click(screen.getByTestId("outside"));
+    expect(screen.queryByRole("group", { name: "Saved views" })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("Tab and Shift+Tab cycle inside the open menu and never escape to the page behind", async () => {
+    const user = userEvent.setup();
+    render(<ViewsMenuFlow />);
+    await user.click(screen.getByRole("button", { name: "Views" }));
+    const menu = screen.getByRole("group", { name: "Saved views" });
+    const trigger = screen.getByRole("button", { name: "Views" });
+    const outside = screen.getByTestId("outside");
+
+    screen.getByLabelText("Search saved views").focus();
+    const seen: (HTMLElement | null)[] = [];
+    for (let i = 0; i < 8; i += 1) {
+      await user.tab();
+      const activeEl = document.activeElement as HTMLElement;
+      seen.push(activeEl);
+      expect(menu).toContainElement(activeEl);
+      expect(activeEl).not.toBe(trigger);
+      expect(activeEl).not.toBe(outside);
+      expect(activeEl).not.toBe(document.body);
+    }
+    expect(seen.length).toBe(8);
+
+    for (let i = 0; i < 10; i += 1) {
+      await user.keyboard("{Shift>}{Tab}{/Shift}");
+      const activeEl = document.activeElement as HTMLElement;
+      expect(menu).toContainElement(activeEl);
+      expect(activeEl).not.toBe(trigger);
+      expect(activeEl).not.toBe(outside);
+    }
+
+    // Wrapping backwards past the first node lands on the last focusable node.
+    screen.getByLabelText("Search saved views").focus();
+    await user.keyboard("{Shift>}{Tab}{/Shift}");
+    const nodes = Array.from(menu.querySelectorAll<HTMLElement>("input, button"));
+    expect(document.activeElement).toBe(nodes[nodes.length - 1]);
+    await user.tab();
+    expect(document.activeElement).toBe(nodes[0]);
   });
 });

@@ -577,6 +577,10 @@ function PositionsPage() {
   // speak the row you land on.
   const lastHighlightRef = useRef(-1);
   const highlightMovedRef = useRef(false);
+  // Set when the highlight moved because of a mouse hover: pointer users see the
+  // row under the cursor, so we must not fire a "Saved view X of Y" message that
+  // would duplicate what keyboard navigation already announces.
+  const hoverHighlightRef = useRef(false);
   useEffect(() => {
     if (!viewsOpen || !viewHighlightActive) {
       lastHighlightRef.current = -1;
@@ -585,6 +589,12 @@ function PositionsPage() {
     if (lastHighlightRef.current === viewHighlight) return;
     lastHighlightRef.current = viewHighlight;
     highlightMovedRef.current = true;
+    if (hoverHighlightRef.current) {
+      // Hover-driven highlight: stay silent (and keep the window-shift
+      // announcement suppressed) so hovering never doubles up announcements.
+      hoverHighlightRef.current = false;
+      return;
+    }
     const view = visibleViews[viewHighlight];
     if (!view) return;
     const timer = window.setTimeout(() => {
@@ -2303,6 +2313,10 @@ function PositionsPage() {
                 }}
               >
                 <DropdownMenuLabel>Saved views</DropdownMenuLabel>
+                <p id="views-help" className="text-support px-2 pb-1 text-muted-foreground">
+                  Use Up and Down to highlight a saved view, then press Enter or Space to apply
+                  it.
+                </p>
                 <div className="px-2 pb-2">
                   <Label htmlFor="view-filter" className="sr-only">
                     Search saved views by name
@@ -2315,7 +2329,7 @@ function PositionsPage() {
                     className="h-9"
                     placeholder="Find a view…"
                     aria-label="Search saved views by name. Press slash to return here, Escape to close the menu."
-                    aria-describedby="view-filter-count view-preview"
+                    aria-describedby="views-help view-filter-count view-preview"
                     aria-activedescendant={
                       viewHighlightActive && visibleViews[viewHighlight]
                         ? `view-option-${visibleViews[viewHighlight]!.id}`
@@ -2913,10 +2927,20 @@ function PositionsPage() {
                             )}
                             aria-selected={viewHighlightActive && viewIndex === viewHighlight}
                             aria-label={`Apply saved view ${view.name}${selectedViewIds.includes(view.id) ? ". Selected for bulk actions" : ""}${viewIndex < 9 ? `. Shortcut Alt plus ${viewIndex + 1}` : ""}${view.name === lastAppliedViewName ? ". Last applied view" : ""}${cycleIndex === viewIndex ? ". Currently focused by keyboard cycle" : ""}`}
+                            aria-describedby="views-help"
                             aria-current={activeViewId === view.id ? "true" : undefined}
                             onFocus={() => {
                               // Keep the roving highlight in sync with DOM focus so
                               // Up/Down always continues from the focused row.
+                              setViewHighlight(viewIndex);
+                              setViewHighlightActive(true);
+                            }}
+                            onMouseEnter={() => {
+                              if (viewHighlightActive && viewHighlight === viewIndex) return;
+                              // Hover moves the highlight silently: the pointer user
+                              // already sees it, and the aria-live message stays
+                              // reserved for keyboard navigation.
+                              hoverHighlightRef.current = true;
                               setViewHighlight(viewIndex);
                               setViewHighlightActive(true);
                             }}
