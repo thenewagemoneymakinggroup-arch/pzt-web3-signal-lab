@@ -577,6 +577,10 @@ function PositionsPage() {
   // speak the row you land on.
   const lastHighlightRef = useRef(-1);
   const highlightMovedRef = useRef(false);
+  // Set when the highlight moved because of a mouse hover: pointer users see the
+  // row under the cursor, so we must not fire a "Saved view X of Y" message that
+  // would duplicate what keyboard navigation already announces.
+  const hoverHighlightRef = useRef(false);
   useEffect(() => {
     if (!viewsOpen || !viewHighlightActive) {
       lastHighlightRef.current = -1;
@@ -585,6 +589,12 @@ function PositionsPage() {
     if (lastHighlightRef.current === viewHighlight) return;
     lastHighlightRef.current = viewHighlight;
     highlightMovedRef.current = true;
+    if (hoverHighlightRef.current) {
+      // Hover-driven highlight: stay silent (and keep the window-shift
+      // announcement suppressed) so hovering never doubles up announcements.
+      hoverHighlightRef.current = false;
+      return;
+    }
     const view = visibleViews[viewHighlight];
     if (!view) return;
     const timer = window.setTimeout(() => {
