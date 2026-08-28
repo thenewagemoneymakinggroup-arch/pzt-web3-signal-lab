@@ -2927,10 +2927,20 @@ function PositionsPage() {
                             )}
                             aria-selected={viewHighlightActive && viewIndex === viewHighlight}
                             aria-label={`Apply saved view ${view.name}${selectedViewIds.includes(view.id) ? ". Selected for bulk actions" : ""}${viewIndex < 9 ? `. Shortcut Alt plus ${viewIndex + 1}` : ""}${view.name === lastAppliedViewName ? ". Last applied view" : ""}${cycleIndex === viewIndex ? ". Currently focused by keyboard cycle" : ""}`}
+                            aria-describedby="views-help"
                             aria-current={activeViewId === view.id ? "true" : undefined}
                             onFocus={() => {
                               // Keep the roving highlight in sync with DOM focus so
                               // Up/Down always continues from the focused row.
+                              setViewHighlight(viewIndex);
+                              setViewHighlightActive(true);
+                            }}
+                            onMouseEnter={() => {
+                              if (viewHighlightActive && viewHighlight === viewIndex) return;
+                              // Hover moves the highlight silently: the pointer user
+                              // already sees it, and the aria-live message stays
+                              // reserved for keyboard navigation.
+                              hoverHighlightRef.current = true;
                               setViewHighlight(viewIndex);
                               setViewHighlightActive(true);
                             }}
