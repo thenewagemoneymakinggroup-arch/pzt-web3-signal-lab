@@ -807,6 +807,12 @@ function PositionsPage() {
   const lastActivatedViewRef = useRef<string | null>(null);
 
   /**
+   * Single message used for every keyboard action in the filtered empty state so
+   * repeated Up/Down/Enter/Space presses dedupe into one announcement.
+   */
+  const EMPTY_VIEWS_MESSAGE = `No saved views match “${viewSearch}”. Nothing to highlight or apply — press Escape or Alt plus C to clear the filter.`;
+
+  /**
    * Applies a saved view from a keyboard activation. The aria-live confirmation
    * only fires when the activated view actually changes, so rapid repeated
    * Enter/Space presses on the same highlighted row announce once.
