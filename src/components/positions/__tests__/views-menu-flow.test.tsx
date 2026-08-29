@@ -113,7 +113,7 @@ function ViewsMenuFlow() {
 
   return (
     <div
-      onMouseDown={(event) => {
+      onClick={(event) => {
         // Outside click (anywhere that is not the menu or the trigger) closes the
         // menu and hands keyboard focus back to the Views button.
         if (!open) return;
@@ -412,6 +412,7 @@ describe("Views menu help text, hover and outside click", () => {
     expect(logEntries().filter((e) => e.startsWith("Saved view"))).toHaveLength(0);
 
     // Keyboard navigation still announces once, from the hovered position.
+    screen.getByLabelText("Search saved views").focus();
     await user.keyboard("{ArrowDown}");
     expect(screen.getByRole("status")).toHaveTextContent("Saved view 5 of 40: “View 05”");
     expect(logEntries().filter((e) => e.startsWith("Saved view"))).toHaveLength(1);
