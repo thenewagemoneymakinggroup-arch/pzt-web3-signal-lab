@@ -2799,6 +2799,8 @@ function PositionsPage() {
                 ) : (
                   <ul
                     ref={viewsListRef}
+                    id="views-listbox"
+                    role="listbox"
                     className="max-h-64 list-none overflow-y-auto overscroll-contain"
                     aria-label={`${visibleViews.length} matching saved views`}
                     onScroll={(event) => {
