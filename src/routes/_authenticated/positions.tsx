@@ -1398,9 +1398,12 @@ function PositionsPage() {
       const restored: string[] = [];
       if (prefs.viewSearch) restored.push(`search “${prefs.viewSearch}”`);
       restored.push(`ordering ${VIEW_SORT_LABELS[prefs.viewSort]}`);
-      if (index >= 0) restored.push(`highlighted view “${visibleViews[index]!.name}”`);
       if (prefs.viewScrollTop > 0) restored.push("previous scroll position");
-      setStatusMessage(`Views menu restored: ${restored.join(", ")}.`);
+      const position =
+        index >= 0
+          ? ` ${highlightAnnouncement(index, visibleViews.length, visibleViews[index]!.name)}`
+          : "";
+      setStatusMessage(`Views menu restored: ${restored.join(", ")}.${position}`);
       // Re-apply once more after the virtualized rows mount, then hand scroll
       // control back to the roving highlight.
       requestAnimationFrame(() => {
