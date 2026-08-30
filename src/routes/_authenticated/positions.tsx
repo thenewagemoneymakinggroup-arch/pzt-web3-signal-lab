@@ -2317,7 +2317,7 @@ function PositionsPage() {
                   if (event.key === "Tab") {
                     const nodes = Array.from(
                       viewsContentRef.current?.querySelectorAll<HTMLElement>(
-                        'input, button, [role="menuitem"], [role="menuitemcheckbox"]',
+                        'input, button, [role="option"], [role="menuitem"], [role="menuitemcheckbox"]',
                       ) ?? [],
                     ).filter((node) => node.getAttribute("aria-disabled") !== "true");
                     if (nodes.length === 0) return;
@@ -2825,6 +2825,7 @@ function PositionsPage() {
                       return (
                       <li
                         key={view.id}
+                        role="presentation"
                         className="flex items-center gap-0.5 px-1"
                         style={
                           viewsVirtualized && inlineRenameId !== view.id
@@ -2934,6 +2935,7 @@ function PositionsPage() {
                         ) : (
                           <DropdownMenuItem
                             id={`view-option-${view.id}`}
+                            role="option"
                             className={cn(
                               "min-h-11 min-w-0 flex-1 sm:min-h-9",
                               "motion-safe:transition-colors motion-reduce:transition-none",
@@ -2951,7 +2953,12 @@ function PositionsPage() {
                             aria-selected={viewHighlightActive && viewIndex === viewHighlight}
                             aria-label={`Apply saved view ${view.name}${selectedViewIds.includes(view.id) ? ". Selected for bulk actions" : ""}${viewIndex < 9 ? `. Shortcut Alt plus ${viewIndex + 1}` : ""}${view.name === lastAppliedViewName ? ". Last applied view" : ""}${cycleIndex === viewIndex ? ". Currently focused by keyboard cycle" : ""}`}
                             aria-describedby="views-help"
-                            aria-current={activeViewId === view.id ? "true" : undefined}
+                            aria-current={
+                              activeViewId === view.id ||
+                              (!activeViewId && view.name === lastAppliedViewName)
+                                ? "true"
+                                : undefined
+                            }
                             onFocus={() => {
                               // Keep the roving highlight in sync with DOM focus so
                               // Up/Down always continues from the focused row.
