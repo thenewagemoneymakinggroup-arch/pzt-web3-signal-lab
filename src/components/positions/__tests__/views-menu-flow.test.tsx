@@ -61,6 +61,20 @@ function ViewsMenuFlow() {
     announce(emptyStateAnnouncement(empty, matches.length, NAMES.length, search));
   }, [open, empty, matches.length, search]);
 
+  // Reopening the menu puts keyboard focus back on the row that was highlighted
+  // when it closed and re-announces "Saved view X of Y".
+  useEffect(() => {
+    if (!open || !active || empty) return;
+    const name = matches[clampHighlight(highlight, matches.length)];
+    if (!name) return;
+    const frame = requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>(`[data-testid="view-row-${name}"]`)?.focus();
+      announce(highlightAnnouncement(highlight, matches.length, name));
+    });
+    return () => cancelAnimationFrame(frame);
+    // Only on open/close transitions.
+  }, [open]);
+
   // Keep the highlight in range and scroll it into view (virtualized rows use
   // measured row height when the row is not rendered).
   useEffect(() => {
