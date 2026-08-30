@@ -1356,9 +1356,22 @@ function PositionsPage() {
     if (restoredViewsMenuRef.current) return;
     restoredViewsMenuRef.current = true;
     setViewHelpOpen(false);
-    const index = prefs.viewHighlightId
+    const persistedIndex = prefs.viewHighlightId
       ? visibleViews.findIndex((v) => v.id === prefs.viewHighlightId)
       : -1;
+    // With no remembered highlight, open on the saved view that is currently
+    // applied (or last applied) so screen readers get "Saved view X of Y".
+    const appliedIndex =
+      persistedIndex >= 0
+        ? persistedIndex
+        : visibleViews.findIndex(
+            (v) =>
+              (activeViewId && v.id === activeViewId) ||
+              (!activeViewId &&
+                prefs.lastAppliedViewName &&
+                v.name === prefs.lastAppliedViewName),
+          );
+    const index = appliedIndex;
     setViewHighlight(index >= 0 ? index : 0);
     setViewHighlightActive(index >= 0);
     // The restore announcement below names the highlighted view, so the
