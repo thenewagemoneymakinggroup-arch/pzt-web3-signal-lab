@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   clampHighlight,
@@ -60,6 +60,20 @@ function ViewsMenuFlow() {
     if (first) return;
     announce(emptyStateAnnouncement(empty, matches.length, NAMES.length, search));
   }, [open, empty, matches.length, search]);
+
+  // Reopening the menu puts keyboard focus back on the row that was highlighted
+  // when it closed and re-announces "Saved view X of Y".
+  useEffect(() => {
+    if (!open || !active || empty) return;
+    const name = matches[clampHighlight(highlight, matches.length)];
+    if (!name) return;
+    const frame = requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>(`[data-testid="view-row-${name}"]`)?.focus();
+      announce(highlightAnnouncement(highlight, matches.length, name));
+    });
+    return () => cancelAnimationFrame(frame);
+    // Only on open/close transitions.
+  }, [open]);
 
   // Keep the highlight in range and scroll it into view (virtualized rows use
   // measured row height when the row is not rendered).
@@ -466,5 +480,46 @@ describe("Views menu help text, hover and outside click", () => {
     expect(document.activeElement).toBe(nodes[nodes.length - 1]);
     await user.tab();
     expect(document.activeElement).toBe(nodes[0]);
+  });
+  it("outside click closes the menu and restores focus even after filtering and hovering", async () => {
+    const user = userEvent.setup();
+    render(<ViewsMenuFlow />);
+    const trigger = screen.getByRole("button", { name: "Views" });
+    await user.click(trigger);
+
+    const search = screen.getByLabelText("Search saved views");
+    await user.type(search, "View 1");
+    await user.hover(screen.getByTestId("view-row-View 12"));
+    expect(screen.getByTestId("view-row-View 12")).toHaveAttribute("aria-current", "true");
+
+    await user.click(screen.getByTestId("outside"));
+    expect(screen.queryByRole("group", { name: "Saved views" })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("reopening the menu restores focus to the same highlighted row after tabbing around", async () => {
+    const user = userEvent.setup();
+    render(<ViewsMenuFlow />);
+    const trigger = screen.getByRole("button", { name: "Views" });
+    await user.click(trigger);
+
+    const search = screen.getByLabelText("Search saved views");
+    search.focus();
+    await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
+    expect(screen.getByTestId("view-row-View 03")).toHaveAttribute("aria-current", "true");
+
+    // Tab around inside the menu, then close and reopen it.
+    await user.tab();
+    await user.tab();
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(trigger).toHaveFocus();
+
+    await user.click(trigger);
+    const row = screen.getByTestId("view-row-View 03");
+    expect(row).toHaveAttribute("aria-current", "true");
+    await waitFor(() => expect(row).toHaveFocus());
+    expect(screen.getByRole("status")).toHaveTextContent(
+      `Saved view 3 of ${NAMES.length}: “View 03”`,
+    );
   });
 });

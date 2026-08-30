@@ -1356,9 +1356,22 @@ function PositionsPage() {
     if (restoredViewsMenuRef.current) return;
     restoredViewsMenuRef.current = true;
     setViewHelpOpen(false);
-    const index = prefs.viewHighlightId
+    const persistedIndex = prefs.viewHighlightId
       ? visibleViews.findIndex((v) => v.id === prefs.viewHighlightId)
       : -1;
+    // With no remembered highlight, open on the saved view that is currently
+    // applied (or last applied) so screen readers get "Saved view X of Y".
+    const appliedIndex =
+      persistedIndex >= 0
+        ? persistedIndex
+        : visibleViews.findIndex(
+            (v) =>
+              (activeViewId && v.id === activeViewId) ||
+              (!activeViewId &&
+                prefs.lastAppliedViewName &&
+                v.name === prefs.lastAppliedViewName),
+          );
+    const index = appliedIndex;
     setViewHighlight(index >= 0 ? index : 0);
     setViewHighlightActive(index >= 0);
     // The restore announcement below names the highlighted view, so the
@@ -1385,9 +1398,12 @@ function PositionsPage() {
       const restored: string[] = [];
       if (prefs.viewSearch) restored.push(`search “${prefs.viewSearch}”`);
       restored.push(`ordering ${VIEW_SORT_LABELS[prefs.viewSort]}`);
-      if (index >= 0) restored.push(`highlighted view “${visibleViews[index]!.name}”`);
       if (prefs.viewScrollTop > 0) restored.push("previous scroll position");
-      setStatusMessage(`Views menu restored: ${restored.join(", ")}.`);
+      const position =
+        index >= 0
+          ? ` ${highlightAnnouncement(index, visibleViews.length, visibleViews[index]!.name)}`
+          : "";
+      setStatusMessage(`Views menu restored: ${restored.join(", ")}.${position}`);
       // Re-apply once more after the virtualized rows mount, then hand scroll
       // control back to the roving highlight.
       requestAnimationFrame(() => {
@@ -2301,7 +2317,7 @@ function PositionsPage() {
                   if (event.key === "Tab") {
                     const nodes = Array.from(
                       viewsContentRef.current?.querySelectorAll<HTMLElement>(
-                        'input, button, [role="menuitem"], [role="menuitemcheckbox"]',
+                        'input, button, [role="option"], [role="menuitem"], [role="menuitemcheckbox"]',
                       ) ?? [],
                     ).filter((node) => node.getAttribute("aria-disabled") !== "true");
                     if (nodes.length === 0) return;
@@ -2328,6 +2344,11 @@ function PositionsPage() {
                     autoFocus
                     className="h-9"
                     placeholder="Find a view…"
+                    role="combobox"
+                    aria-expanded
+                    aria-haspopup="listbox"
+                    aria-autocomplete="list"
+                    aria-controls="views-listbox"
                     aria-label="Search saved views by name. Press slash to return here, Escape to close the menu."
                     aria-describedby="views-help view-filter-count view-preview"
                     aria-activedescendant={
@@ -2778,6 +2799,8 @@ function PositionsPage() {
                 ) : (
                   <ul
                     ref={viewsListRef}
+                    id="views-listbox"
+                    role="listbox"
                     className="max-h-64 list-none overflow-y-auto overscroll-contain"
                     aria-label={`${visibleViews.length} matching saved views`}
                     onScroll={(event) => {
@@ -2793,6 +2816,7 @@ function PositionsPage() {
                     {viewsVirtualized && viewWindow.start > 0 ? (
                       <li
                         aria-hidden
+                        role="presentation"
                         style={{ height: viewWindow.start * VIEW_ROW_HEIGHT }}
                         className="shrink-0"
                       />
@@ -2802,6 +2826,7 @@ function PositionsPage() {
                       return (
                       <li
                         key={view.id}
+                        role="presentation"
                         className="flex items-center gap-0.5 px-1"
                         style={
                           viewsVirtualized && inlineRenameId !== view.id
@@ -2911,6 +2936,7 @@ function PositionsPage() {
                         ) : (
                           <DropdownMenuItem
                             id={`view-option-${view.id}`}
+                            role="option"
                             className={cn(
                               "min-h-11 min-w-0 flex-1 sm:min-h-9",
                               "motion-safe:transition-colors motion-reduce:transition-none",
@@ -2928,7 +2954,12 @@ function PositionsPage() {
                             aria-selected={viewHighlightActive && viewIndex === viewHighlight}
                             aria-label={`Apply saved view ${view.name}${selectedViewIds.includes(view.id) ? ". Selected for bulk actions" : ""}${viewIndex < 9 ? `. Shortcut Alt plus ${viewIndex + 1}` : ""}${view.name === lastAppliedViewName ? ". Last applied view" : ""}${cycleIndex === viewIndex ? ". Currently focused by keyboard cycle" : ""}`}
                             aria-describedby="views-help"
-                            aria-current={activeViewId === view.id ? "true" : undefined}
+                            aria-current={
+                              activeViewId === view.id ||
+                              (!activeViewId && view.name === lastAppliedViewName)
+                                ? "true"
+                                : undefined
+                            }
                             onFocus={() => {
                               // Keep the roving highlight in sync with DOM focus so
                               // Up/Down always continues from the focused row.
@@ -3055,8 +3086,9 @@ function PositionsPage() {
                       );
                     })}
                     {viewsVirtualized && viewWindow.end < visibleViews.length ? (
-                      <li
-                        aria-hidden
+                       <li
+                         aria-hidden
+                         role="presentation"
                         style={{
                           height: (visibleViews.length - viewWindow.end) * VIEW_ROW_HEIGHT,
                         }}
