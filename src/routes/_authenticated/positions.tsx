@@ -2816,6 +2816,7 @@ function PositionsPage() {
                     {viewsVirtualized && viewWindow.start > 0 ? (
                       <li
                         aria-hidden
+                        role="presentation"
                         style={{ height: viewWindow.start * VIEW_ROW_HEIGHT }}
                         className="shrink-0"
                       />
