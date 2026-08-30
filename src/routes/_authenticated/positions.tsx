@@ -3086,8 +3086,9 @@ function PositionsPage() {
                       );
                     })}
                     {viewsVirtualized && viewWindow.end < visibleViews.length ? (
-                      <li
-                        aria-hidden
+                       <li
+                         aria-hidden
+                         role="presentation"
                         style={{
                           height: (visibleViews.length - viewWindow.end) * VIEW_ROW_HEIGHT,
                         }}
