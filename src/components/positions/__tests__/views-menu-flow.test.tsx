@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   clampHighlight,
@@ -517,7 +517,7 @@ describe("Views menu help text, hover and outside click", () => {
     await user.click(trigger);
     const row = screen.getByTestId("view-row-View 03");
     expect(row).toHaveAttribute("aria-current", "true");
-    expect(row).toHaveFocus();
+    await waitFor(() => expect(row).toHaveFocus());
     expect(screen.getByRole("status")).toHaveTextContent(
       `Saved view 3 of ${NAMES.length}: “View 03”`,
     );
