@@ -2344,6 +2344,11 @@ function PositionsPage() {
                     autoFocus
                     className="h-9"
                     placeholder="Find a view…"
+                    role="combobox"
+                    aria-expanded
+                    aria-haspopup="listbox"
+                    aria-autocomplete="list"
+                    aria-controls="views-listbox"
                     aria-label="Search saved views by name. Press slash to return here, Escape to close the menu."
                     aria-describedby="views-help view-filter-count view-preview"
                     aria-activedescendant={
