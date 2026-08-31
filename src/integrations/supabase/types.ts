@@ -59,6 +59,45 @@ export type Database = {
         }
         Relationships: []
       }
+      saved_views: {
+        Row: {
+          config: Json
+          created_at: string
+          id: string
+          is_applied: boolean
+          last_applied_at: string | null
+          name: string
+          pinned: boolean
+          sort_index: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          config?: Json
+          created_at?: string
+          id?: string
+          is_applied?: boolean
+          last_applied_at?: string | null
+          name: string
+          pinned?: boolean
+          sort_index?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          config?: Json
+          created_at?: string
+          id?: string
+          is_applied?: boolean
+          last_applied_at?: string | null
+          name?: string
+          pinned?: boolean
+          sort_index?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
