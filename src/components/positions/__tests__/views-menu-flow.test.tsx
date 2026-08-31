@@ -336,6 +336,29 @@ describe("Views menu end-to-end flow", () => {
     expect(trigger).toHaveFocus();
   });
 
+  it("Escape closes the menu and restores trigger focus without changing the applied view", async () => {
+    const user = userEvent.setup();
+    render(<ViewsMenuFlow />);
+    const trigger = screen.getByRole("button", { name: "Views" });
+
+    // Apply a view first so we can prove Escape leaves it untouched.
+    await user.click(trigger);
+    screen.getByLabelText("Search saved views").focus();
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(screen.getByTestId("applied")).toHaveTextContent("View 01");
+    await user.click(screen.getByRole("button", { name: "Close" }));
+
+    // Reopen, move the highlight elsewhere, then press Escape.
+    await user.click(trigger);
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("group", { name: "Saved views" })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    await user.click(trigger);
+    expect(screen.getByTestId("applied")).toHaveTextContent("View 01");
+  });
+
   it("keeps the highlight in range when the filter shrinks the list", async () => {
     const user = userEvent.setup();
     render(<ViewsMenuFlow />);
