@@ -350,6 +350,7 @@ describe("Views menu end-to-end flow", () => {
 
     // Reopen, move the highlight elsewhere, then press Escape.
     await user.click(trigger);
+    screen.getByLabelText("Search saved views").focus();
     await user.keyboard("{ArrowDown}{ArrowDown}");
     await user.keyboard("{Escape}");
 
