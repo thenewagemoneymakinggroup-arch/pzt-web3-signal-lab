@@ -465,6 +465,10 @@ function PositionsPage() {
   const savedViews = prefs.savedViews;
   const activeViewId = prefs.activeViewId;
   const lastAppliedViewName = prefs.lastAppliedViewName;
+  // Name announced on the Views trigger (and by its aria-label) for the saved
+  // view that is currently applied.
+  const appliedViewLabel =
+    savedViews.find((v) => v.id === activeViewId)?.name ?? lastAppliedViewName ?? null;
   const viewSort = prefs.viewSort;
   const viewSearch = prefs.viewSearch;
   /** Views menu search query, persisted across reloads and sessions. */
@@ -2131,12 +2135,15 @@ function PositionsPage() {
                   variant="outline"
                   className="focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
                   title="Saved views (Ctrl/Cmd + Shift + V)"
-                  aria-label="Saved views. Shortcut: Control or Command plus Shift plus V. Alt plus a number applies that saved view."
+                  aria-expanded={viewsOpen}
+                  aria-label={`Saved views. ${
+                    appliedViewLabel
+                      ? `Currently applied: “${appliedViewLabel}”.`
+                      : "No saved view applied."
+                  } ${viewsOpen ? "Menu open." : "Menu closed."} Shortcut: Control or Command plus Shift plus V. Alt plus a number applies that saved view.`}
                 >
                   <Bookmark aria-hidden className="size-4" />
-                  {savedViews.find((v) => v.id === activeViewId)?.name ??
-                    lastAppliedViewName ??
-                    "Views"}
+                  {appliedViewLabel ?? "Views"}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
@@ -3002,10 +3009,34 @@ function PositionsPage() {
                                 setViewHighlightActive(true);
                                 const target = visibleViews[next];
                                 if (target) {
+                                  // Virtualized rows may not exist yet: scroll the
+                                  // target index into range first, then focus on the
+                                  // next frame (retrying once after the re-render).
+                                  const list = viewsListRef.current;
+                                  if (list) {
+                                    const top = next * VIEW_ROW_HEIGHT;
+                                    if (top < list.scrollTop) list.scrollTop = top;
+                                    else if (
+                                      top + VIEW_ROW_HEIGHT >
+                                      list.scrollTop + list.clientHeight
+                                    )
+                                      list.scrollTop =
+                                        top + VIEW_ROW_HEIGHT - list.clientHeight;
+                                  }
+                                  const focusTarget = () =>
+                                    document.getElementById(`view-option-${target.id}`);
                                   requestAnimationFrame(() => {
-                                    document
-                                      .getElementById(`view-option-${target.id}`)
-                                      ?.focus();
+                                    const row = focusTarget();
+                                    if (row) {
+                                      row.focus();
+                                      row.scrollIntoView({ block: "nearest" });
+                                      return;
+                                    }
+                                    requestAnimationFrame(() => {
+                                      const late = focusTarget();
+                                      late?.focus();
+                                      late?.scrollIntoView({ block: "nearest" });
+                                    });
                                   });
                                 }
                                 return;
@@ -3022,11 +3053,25 @@ function PositionsPage() {
                             }}
                             onSelect={() => applyView(view.id)}
                           >
-                            <span className="flex min-w-0 items-center gap-1">
+                            <span className="flex min-w-0 flex-1 items-center gap-1">
                               {view.pinned ? (
                                 <Pin aria-hidden className="size-3 shrink-0 text-primary" />
                               ) : null}
                               <span className="truncate">{view.name}</span>
+                              {activeViewId === view.id ||
+                              (!activeViewId && view.name === lastAppliedViewName) ? (
+                                // Applied state must not rely on colour alone: a check
+                                // icon plus text label stays visible in forced-colors /
+                                // high-contrast mode. currentColor keeps it legible and
+                                // shrink-0 stops it from reflowing the row.
+                                <span
+                                  data-testid={`view-applied-${view.id}`}
+                                  className="ml-auto flex shrink-0 items-center gap-1 text-support text-primary forced-colors:text-[CanvasText]"
+                                >
+                                  <Check aria-hidden className="size-3" />
+                                  Applied
+                                </span>
+                              ) : null}
                             </span>
                           </DropdownMenuItem>
                         )}
