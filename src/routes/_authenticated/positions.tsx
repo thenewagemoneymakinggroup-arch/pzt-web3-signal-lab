@@ -465,6 +465,10 @@ function PositionsPage() {
   const savedViews = prefs.savedViews;
   const activeViewId = prefs.activeViewId;
   const lastAppliedViewName = prefs.lastAppliedViewName;
+  // Name announced on the Views trigger (and by its aria-label) for the saved
+  // view that is currently applied.
+  const appliedViewLabel =
+    savedViews.find((v) => v.id === activeViewId)?.name ?? lastAppliedViewName ?? null;
   const viewSort = prefs.viewSort;
   const viewSearch = prefs.viewSearch;
   /** Views menu search query, persisted across reloads and sessions. */
