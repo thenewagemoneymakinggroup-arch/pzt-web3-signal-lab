@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Json } from "@/integrations/supabase/types";
 
 /**
  * Account-level persistence for saved views. Rows are user-scoped by RLS, so the
@@ -11,7 +12,7 @@ const viewSchema = z.object({
   name: z.string().trim().min(1).max(80),
   pinned: z.boolean(),
   lastAppliedAt: z.number().nullable(),
-  config: z.record(z.string(), z.unknown()),
+  config: z.custom<Json>((v) => v !== undefined),
 });
 
 export const listSavedViews = createServerFn({ method: "GET" })
@@ -29,7 +30,7 @@ export const listSavedViews = createServerFn({ method: "GET" })
       pinned: row.pinned,
       applied: row.is_applied,
       lastAppliedAt: row.last_applied_at ? Date.parse(row.last_applied_at) : null,
-      config: (row.config ?? {}) as Record<string, unknown>,
+      config: (row.config ?? {}) as Json,
     }));
   });
 
@@ -58,7 +59,7 @@ export const syncSavedViews = createServerFn({ method: "POST" })
           id: view.id,
           user_id: context.userId,
           name: view.name,
-          config: view.config,
+          config: view.config as Json,
           pinned: view.pinned,
           is_applied: view.id === data.activeViewId,
           sort_index: index,
