@@ -3009,10 +3009,34 @@ function PositionsPage() {
                                 setViewHighlightActive(true);
                                 const target = visibleViews[next];
                                 if (target) {
+                                  // Virtualized rows may not exist yet: scroll the
+                                  // target index into range first, then focus on the
+                                  // next frame (retrying once after the re-render).
+                                  const list = viewsListRef.current;
+                                  if (list) {
+                                    const top = next * VIEW_ROW_HEIGHT;
+                                    if (top < list.scrollTop) list.scrollTop = top;
+                                    else if (
+                                      top + VIEW_ROW_HEIGHT >
+                                      list.scrollTop + list.clientHeight
+                                    )
+                                      list.scrollTop =
+                                        top + VIEW_ROW_HEIGHT - list.clientHeight;
+                                  }
+                                  const focusTarget = () =>
+                                    document.getElementById(`view-option-${target.id}`);
                                   requestAnimationFrame(() => {
-                                    document
-                                      .getElementById(`view-option-${target.id}`)
-                                      ?.focus();
+                                    const row = focusTarget();
+                                    if (row) {
+                                      row.focus();
+                                      row.scrollIntoView({ block: "nearest" });
+                                      return;
+                                    }
+                                    requestAnimationFrame(() => {
+                                      const late = focusTarget();
+                                      late?.focus();
+                                      late?.scrollIntoView({ block: "nearest" });
+                                    });
                                   });
                                 }
                                 return;
