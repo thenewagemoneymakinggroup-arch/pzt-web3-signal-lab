@@ -2131,12 +2131,15 @@ function PositionsPage() {
                   variant="outline"
                   className="focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
                   title="Saved views (Ctrl/Cmd + Shift + V)"
-                  aria-label="Saved views. Shortcut: Control or Command plus Shift plus V. Alt plus a number applies that saved view."
+                  aria-expanded={viewsOpen}
+                  aria-label={`Saved views. ${
+                    appliedViewLabel
+                      ? `Currently applied: “${appliedViewLabel}”.`
+                      : "No saved view applied."
+                  } ${viewsOpen ? "Menu open." : "Menu closed."} Shortcut: Control or Command plus Shift plus V. Alt plus a number applies that saved view.`}
                 >
                   <Bookmark aria-hidden className="size-4" />
-                  {savedViews.find((v) => v.id === activeViewId)?.name ??
-                    lastAppliedViewName ??
-                    "Views"}
+                  {appliedViewLabel ?? "Views"}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
