@@ -3053,11 +3053,25 @@ function PositionsPage() {
                             }}
                             onSelect={() => applyView(view.id)}
                           >
-                            <span className="flex min-w-0 items-center gap-1">
+                            <span className="flex min-w-0 flex-1 items-center gap-1">
                               {view.pinned ? (
                                 <Pin aria-hidden className="size-3 shrink-0 text-primary" />
                               ) : null}
                               <span className="truncate">{view.name}</span>
+                              {activeViewId === view.id ||
+                              (!activeViewId && view.name === lastAppliedViewName) ? (
+                                // Applied state must not rely on colour alone: a check
+                                // icon plus text label stays visible in forced-colors /
+                                // high-contrast mode. currentColor keeps it legible and
+                                // shrink-0 stops it from reflowing the row.
+                                <span
+                                  data-testid={`view-applied-${view.id}`}
+                                  className="ml-auto flex shrink-0 items-center gap-1 text-support text-primary forced-colors:text-[CanvasText]"
+                                >
+                                  <Check aria-hidden className="size-3" />
+                                  Applied
+                                </span>
+                              ) : null}
                             </span>
                           </DropdownMenuItem>
                         )}
