@@ -51,6 +51,7 @@ const columnId = z.enum(COLUMN_IDS as [ColumnId, ...ColumnId[]]);
 const savedViewSchema = z.object({
   id: z.string().trim().min(1).max(80),
   name: z.string().trim().min(1, "name cannot be empty").max(60, "name is longer than 60 characters"),
+  description: z.string().max(240, "description is longer than 240 characters").optional(),
   sortKey: z.enum(["status", "market", "size", "created_at", "pnl"]),
   sortDir: z.enum(["asc", "desc"]),
   statusFilter: z.enum(["all", "open", "closed"]),
@@ -129,6 +130,7 @@ function migrateLegacyEntry(entry: unknown): unknown {
   return {
     id: typeof raw["id"] === "string" ? raw["id"] : `legacy-${Math.random().toString(36).slice(2, 10)}`,
     name: raw["name"],
+    description: typeof raw["description"] === "string" ? raw["description"] : "",
     sortKey: raw["sortKey"] ?? "created_at",
     sortDir: raw["sortDir"] ?? "desc",
     statusFilter: raw["statusFilter"] ?? raw["filter"] ?? "all",
