@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 
 import { toast } from "sonner";
+import { useSavedViewsSync } from "@/lib/saved-views-sync";
 import { PageContainer } from "@/components/layout/AppShell";
 import {
   EmptyState,
