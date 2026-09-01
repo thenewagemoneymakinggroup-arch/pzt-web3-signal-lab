@@ -185,3 +185,19 @@ export function usePositionsViewPrefs() {
 
   return { prefs, setPrefs, hydrated };
 }
+
+/** UUID check used when syncing views to the account (the backend id column is a uuid). */
+export const isUuid = (value: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+
+/** Generates a backend-compatible saved view id. */
+export function newViewId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function")
+    return crypto.randomUUID();
+  // Fallback for environments without crypto.randomUUID (older test runners).
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}

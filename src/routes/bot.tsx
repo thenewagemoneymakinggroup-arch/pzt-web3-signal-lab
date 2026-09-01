@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageContainer } from "@/components/layout/AppShell";
+import { SavedViewsMenu } from "@/components/views/SavedViewsMenu";
 import { Panel, PlaceholderBlock, SectionHeader, StatusDot } from "@/components/common/panels";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Switch } from "@/components/ui/switch";
@@ -38,6 +39,9 @@ function BotPage() {
       title="Autonomy & risk controls"
       description="Interface structure only. No trading logic, permissions or blockchain execution exist yet."
     >
+      <div className="mb-4 flex flex-wrap justify-end gap-2">
+        <SavedViewsMenu surface="Bot" />
+      </div>
       <Alert>
         <AlertTitle>No autonomous trading is available</AlertTitle>
         <AlertDescription>

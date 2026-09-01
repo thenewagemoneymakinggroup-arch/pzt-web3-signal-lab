@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageContainer } from "@/components/layout/AppShell";
+import { SavedViewsMenu } from "@/components/views/SavedViewsMenu";
 import { Panel, PlaceholderBlock, SectionHeader, StatusDot } from "@/components/common/panels";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +36,9 @@ function AccountPage() {
       title="Account & security"
       description="Interface structure only. Authentication, storage and permissions are not yet implemented."
     >
+      <div className="mb-4 flex flex-wrap justify-end gap-2">
+        <SavedViewsMenu surface="Account" />
+      </div>
       <div className="grid min-w-0 grid-cols-1 gap-[var(--space-section)] lg:grid-cols-2">
         <section aria-labelledby="profile" className="min-w-0">
           <SectionHeader id="profile" title="Profile" description="Not yet persisted anywhere." />

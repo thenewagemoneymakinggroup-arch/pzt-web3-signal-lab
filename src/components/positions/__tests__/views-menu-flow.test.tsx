@@ -219,6 +219,11 @@ function ViewsMenuFlow() {
                 }}
               >
                 {name}
+                {applied === name ? (
+                  <span data-testid={`applied-indicator-${name}`}>
+                    <span aria-hidden>✓</span> Applied
+                  </span>
+                ) : null}
               </button>
             ))}
           </div>
@@ -545,5 +550,28 @@ describe("Views menu help text, hover and outside click", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       `Saved view 3 of ${NAMES.length}: “View 03”`,
     );
+  });
+
+  it("keeps the check icon and Applied label visible after closing and reopening the menu", async () => {
+    const user = userEvent.setup();
+    render(<ViewsMenuFlow />);
+    const trigger = screen.getByRole("button", { name: "Views" });
+    await user.click(trigger);
+
+    const search = screen.getByLabelText("Search saved views");
+    search.focus();
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    await user.keyboard("{Enter}");
+    expect(screen.getByTestId("applied")).toHaveTextContent("View 02");
+    expect(screen.getByTestId("applied-indicator-View 02")).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(trigger).toHaveFocus();
+
+    await user.click(trigger);
+    const indicator = screen.getByTestId("applied-indicator-View 02");
+    expect(indicator).toBeVisible();
+    expect(indicator).toHaveTextContent("Applied");
+    expect(screen.getByTestId("applied")).toHaveTextContent("View 02");
   });
 });

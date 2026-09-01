@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { listSavedViews, syncSavedViews } from "@/lib/saved-views.functions";
 import {
+  isUuid,
+  newViewId,
   parseSavedViews,
   type PositionsViewPrefs,
   type SavedView,
@@ -79,9 +81,26 @@ export function useSavedViewsSync(
     };
   }, [enabled, hydrated, load, setPrefs]);
 
+  // Legacy views created before account sync used non-uuid ids; rewrite them
+  // once so they can be stored on the account.
+  useEffect(() => {
+    if (!enabled || !hydrated) return;
+    if (prefs.savedViews.every((v) => isUuid(v.id))) return;
+    setPrefs((prev) => {
+      const remap = new Map(prev.savedViews.map((v) => [v.id, isUuid(v.id) ? v.id : newViewId()]));
+      return {
+        ...prev,
+        savedViews: prev.savedViews.map((v) => ({ ...v, id: remap.get(v.id) ?? v.id })),
+        activeViewId: prev.activeViewId ? remap.get(prev.activeViewId) ?? null : null,
+        viewHighlightId: prev.viewHighlightId ? remap.get(prev.viewHighlightId) ?? null : null,
+      };
+    });
+  }, [enabled, hydrated, prefs.savedViews, setPrefs]);
+
   // Push local changes up (debounced).
   useEffect(() => {
     if (!enabled || !hydrated || !loadedRef.current) return;
+    if (!prefs.savedViews.every((v) => isUuid(v.id))) return;
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => {
       push({

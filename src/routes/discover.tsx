@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageContainer } from "@/components/layout/AppShell";
+import { SavedViewsMenu } from "@/components/views/SavedViewsMenu";
 import { Panel, PlaceholderBlock, SectionHeader } from "@/components/common/panels";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -35,6 +36,9 @@ function DiscoverPage() {
       title="Market intelligence"
       description="Research architecture only. No data provider is connected in this phase."
     >
+      <div className="mb-4 flex flex-wrap justify-end gap-2">
+        <SavedViewsMenu surface="Discover" />
+      </div>
       <Tabs defaultValue="crypto" className="min-w-0">
         <TabsList className="h-auto w-full flex-wrap justify-start gap-1 p-1">
           {SECTIONS.map((s) => (

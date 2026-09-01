@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 
 import { toast } from "sonner";
+import { useSavedViewsSync } from "@/lib/saved-views-sync";
 import { PageContainer } from "@/components/layout/AppShell";
 import {
   EmptyState,
@@ -71,6 +72,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
   DEFAULT_HIDDEN_COLUMNS,
@@ -137,6 +141,7 @@ import {
 } from "@/lib/positions-views-helpers";
 import {
   DEFAULT_PREFS,
+  newViewId,
   usePositionsViewPrefs,
 
   type Density,
@@ -258,6 +263,9 @@ function PositionsPage() {
   const queryClient = useQueryClient();
 
   const { prefs, setPrefs, hydrated } = usePositionsViewPrefs();
+  // Mirror saved views (and which one is applied) to the signed-in account so
+  // they come back when the app is closed and reopened, on any device.
+  useSavedViewsSync(prefs, setPrefs, hydrated);
   const { sortKey, sortDir, statusFilter } = prefs;
   const search = prefs.search;
   const setSearch = (value: string) =>
@@ -716,7 +724,7 @@ function PositionsPage() {
     setViewNameError("");
 
 
-    const id = `view-${Date.now().toString(36)}`;
+    const id = newViewId();
     const view: SavedView = {
       id,
       name,
@@ -806,7 +814,7 @@ function PositionsPage() {
     const view = savedViews.find((v) => v.id === id);
     if (!view) return;
     const name = uniqueName(`${view.name} copy`.slice(0, 60), savedViews);
-    const copy: SavedView = { ...view, id: `view-${Date.now().toString(36)}`, name };
+    const copy: SavedView = { ...view, id: newViewId(), name };
     const before = savedViews;
     setPrefs((prev) => ({ ...prev, savedViews: [...prev.savedViews, copy].slice(-25) }));
     setStatusMessage(
@@ -2107,6 +2115,21 @@ function PositionsPage() {
               )}
               {exporting ? "Exporting…" : "Export CSV"}
             </Button>
+            {/* Captures the table's current filters, sort order and columns as a new saved view. */}
+            <Button
+              size="sm"
+              variant="outline"
+              title="Save the current view to the Views menu"
+              aria-label="Save the current view — filters, sort order and visible columns — to the Views menu"
+              onClick={() => {
+                setRenamingViewId(null);
+                setViewName("");
+                setSavingView(true);
+              }}
+            >
+              <Bookmark aria-hidden className="size-4" />
+              Save view
+            </Button>
             <DropdownMenu
               open={viewsOpen}
               onOpenChange={(open) => {
@@ -3093,40 +3116,54 @@ function PositionsPage() {
                             <Pin aria-hidden className="size-4" />
                           )}
                         </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="min-h-11 min-w-11 shrink-0 justify-center sm:min-h-9 sm:min-w-9"
-                          aria-label={`Rename saved view ${view.name} inline, without leaving the Views menu. Shortcut: Alt plus N.`}
-                          onSelect={(event) => {
-                            event.preventDefault();
-                            startInlineRename(view.id);
-                          }}
-                        >
-                          <Pencil aria-hidden className="size-4" />
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="min-h-11 min-w-11 shrink-0 justify-center sm:min-h-9 sm:min-w-9"
-                          aria-label={`Duplicate saved view ${view.name}`}
-                          onSelect={(event) => {
-                            event.preventDefault();
-                            duplicateView(view.id);
-                          }}
-                        >
-                          <Copy aria-hidden className="size-4" />
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="min-h-11 min-w-11 shrink-0 justify-center sm:min-h-9 sm:min-w-9"
-                          aria-label={`Delete saved view ${view.name}. Opens a confirmation dialog.`}
-                          onSelect={(event) => {
-                            event.preventDefault();
-                            setViewsOpen(false);
-                            setPendingDeleteViewId(view.id);
-                            setStatusMessage(
-                              `Confirm deletion of saved view “${view.name}”, or cancel to keep it.`,
-                            );
-                          }}
-                        >
-                          <Trash2 aria-hidden className="size-4" />
-                        </DropdownMenuItem>
+                        {/* One Edit button per row opens a menu with Rename, Duplicate and Delete. */}
+                        <DropdownMenuSub>
+                          <DropdownMenuSubTrigger
+                            className="min-h-11 min-w-11 shrink-0 justify-center sm:min-h-9 sm:min-w-9"
+                            aria-label={`Edit saved view ${view.name}: rename, duplicate or delete it. Shortcut: Alt plus N renames inline.`}
+                          >
+                            <Pencil aria-hidden className="size-4" />
+                          </DropdownMenuSubTrigger>
+                          <DropdownMenuSubContent>
+                            <DropdownMenuItem
+                              className="min-h-11 sm:min-h-9"
+                              aria-label={`Rename saved view ${view.name} inline, without leaving the Views menu. Shortcut: Alt plus N.`}
+                              onSelect={(event) => {
+                                event.preventDefault();
+                                startInlineRename(view.id);
+                              }}
+                            >
+                              <Pencil aria-hidden className="size-4" />
+                              Rename
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="min-h-11 sm:min-h-9"
+                              aria-label={`Duplicate saved view ${view.name}`}
+                              onSelect={(event) => {
+                                event.preventDefault();
+                                duplicateView(view.id);
+                              }}
+                            >
+                              <Copy aria-hidden className="size-4" />
+                              Duplicate
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="min-h-11 text-destructive sm:min-h-9"
+                              aria-label={`Delete saved view ${view.name}. Opens a confirmation dialog.`}
+                              onSelect={(event) => {
+                                event.preventDefault();
+                                setViewsOpen(false);
+                                setPendingDeleteViewId(view.id);
+                                setStatusMessage(
+                                  `Confirm deletion of saved view “${view.name}”, or cancel to keep it.`,
+                                );
+                              }}
+                            >
+                              <Trash2 aria-hidden className="size-4" />
+                              Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuSubContent>
+                        </DropdownMenuSub>
                       </li>
                       );
                     })}
