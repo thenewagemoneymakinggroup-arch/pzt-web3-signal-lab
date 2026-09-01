@@ -3098,40 +3098,54 @@ function PositionsPage() {
                             <Pin aria-hidden className="size-4" />
                           )}
                         </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="min-h-11 min-w-11 shrink-0 justify-center sm:min-h-9 sm:min-w-9"
-                          aria-label={`Rename saved view ${view.name} inline, without leaving the Views menu. Shortcut: Alt plus N.`}
-                          onSelect={(event) => {
-                            event.preventDefault();
-                            startInlineRename(view.id);
-                          }}
-                        >
-                          <Pencil aria-hidden className="size-4" />
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="min-h-11 min-w-11 shrink-0 justify-center sm:min-h-9 sm:min-w-9"
-                          aria-label={`Duplicate saved view ${view.name}`}
-                          onSelect={(event) => {
-                            event.preventDefault();
-                            duplicateView(view.id);
-                          }}
-                        >
-                          <Copy aria-hidden className="size-4" />
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="min-h-11 min-w-11 shrink-0 justify-center sm:min-h-9 sm:min-w-9"
-                          aria-label={`Delete saved view ${view.name}. Opens a confirmation dialog.`}
-                          onSelect={(event) => {
-                            event.preventDefault();
-                            setViewsOpen(false);
-                            setPendingDeleteViewId(view.id);
-                            setStatusMessage(
-                              `Confirm deletion of saved view “${view.name}”, or cancel to keep it.`,
-                            );
-                          }}
-                        >
-                          <Trash2 aria-hidden className="size-4" />
-                        </DropdownMenuItem>
+                        {/* One Edit button per row opens a menu with Rename, Duplicate and Delete. */}
+                        <DropdownMenuSub>
+                          <DropdownMenuSubTrigger
+                            className="min-h-11 min-w-11 shrink-0 justify-center sm:min-h-9 sm:min-w-9"
+                            aria-label={`Edit saved view ${view.name}: rename, duplicate or delete it. Shortcut: Alt plus N renames inline.`}
+                          >
+                            <Pencil aria-hidden className="size-4" />
+                          </DropdownMenuSubTrigger>
+                          <DropdownMenuSubContent>
+                            <DropdownMenuItem
+                              className="min-h-11 sm:min-h-9"
+                              aria-label={`Rename saved view ${view.name} inline, without leaving the Views menu. Shortcut: Alt plus N.`}
+                              onSelect={(event) => {
+                                event.preventDefault();
+                                startInlineRename(view.id);
+                              }}
+                            >
+                              <Pencil aria-hidden className="size-4" />
+                              Rename
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="min-h-11 sm:min-h-9"
+                              aria-label={`Duplicate saved view ${view.name}`}
+                              onSelect={(event) => {
+                                event.preventDefault();
+                                duplicateView(view.id);
+                              }}
+                            >
+                              <Copy aria-hidden className="size-4" />
+                              Duplicate
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="min-h-11 text-destructive sm:min-h-9"
+                              aria-label={`Delete saved view ${view.name}. Opens a confirmation dialog.`}
+                              onSelect={(event) => {
+                                event.preventDefault();
+                                setViewsOpen(false);
+                                setPendingDeleteViewId(view.id);
+                                setStatusMessage(
+                                  `Confirm deletion of saved view “${view.name}”, or cancel to keep it.`,
+                                );
+                              }}
+                            >
+                              <Trash2 aria-hidden className="size-4" />
+                              Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuSubContent>
+                        </DropdownMenuSub>
                       </li>
                       );
                     })}
