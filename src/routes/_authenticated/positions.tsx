@@ -728,6 +728,7 @@ function PositionsPage() {
     const view: SavedView = {
       id,
       name,
+      description: "",
       ...snapshotOfCurrent(),
       pinned: false,
       lastAppliedAt: null,

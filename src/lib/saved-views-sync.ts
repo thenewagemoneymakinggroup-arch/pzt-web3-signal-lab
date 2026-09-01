@@ -13,6 +13,7 @@ type Setter = React.Dispatch<React.SetStateAction<PositionsViewPrefs>>;
 
 /** The snapshot fields of a saved view that travel inside the `config` column. */
 const toConfig = (view: SavedView) => ({
+  description: view.description,
   sortKey: view.sortKey,
   sortDir: view.sortDir,
   statusFilter: view.statusFilter,

@@ -18,6 +18,8 @@ export type ViewSort = "manual" | "name" | "recent";
 export type SavedView = {
   id: string;
   name: string;
+  /** Optional free-text note describing what the view is for. */
+  description: string;
   sortKey: SortKey;
   sortDir: SortDir;
   statusFilter: StatusFilter;
@@ -103,6 +105,8 @@ export function parseSavedViews(value: unknown): SavedView[] {
     .map((item) => ({
       id: item["id"] as string,
       name: (item["name"] as string).slice(0, 60),
+      description:
+        typeof item["description"] === "string" ? (item["description"] as string).slice(0, 240) : "",
       sortKey: sortKeyOf(item["sortKey"], DEFAULT_PREFS.sortKey),
       sortDir: item["sortDir"] === "asc" ? "asc" : "desc",
       statusFilter: statusOf(item["statusFilter"], "all"),
