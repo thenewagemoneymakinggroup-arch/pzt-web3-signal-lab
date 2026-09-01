@@ -236,6 +236,7 @@ export function parseViewsFileStrict(text: string): ImportResult {
     }
     views.push({
       ...parsed.data,
+      description: parsed.data.description ?? "",
       hiddenColumns: parsed.data.hiddenColumns,
       columnOrder: orderColumns(parsed.data.columnOrder),
       pinned: parsed.data.pinned === true,

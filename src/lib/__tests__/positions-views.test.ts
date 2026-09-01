@@ -11,6 +11,7 @@ import type { SavedView } from "@/lib/positions-view-prefs";
 const view = (id: string, name: string): SavedView => ({
   id,
   name,
+  description: "",
   sortKey: "created_at",
   sortDir: "desc",
   statusFilter: "all",
