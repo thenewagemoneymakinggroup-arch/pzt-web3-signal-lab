@@ -551,7 +551,6 @@ describe("Views menu help text, hover and outside click", () => {
       `Saved view 3 of ${NAMES.length}: “View 03”`,
     );
   });
-}
 
   it("keeps the check icon and Applied label visible after closing and reopening the menu", async () => {
     const user = userEvent.setup();
