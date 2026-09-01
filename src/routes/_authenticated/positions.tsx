@@ -137,6 +137,7 @@ import {
 } from "@/lib/positions-views-helpers";
 import {
   DEFAULT_PREFS,
+  newViewId,
   usePositionsViewPrefs,
 
   type Density,
@@ -716,7 +717,7 @@ function PositionsPage() {
     setViewNameError("");
 
 
-    const id = `view-${Date.now().toString(36)}`;
+    const id = newViewId();
     const view: SavedView = {
       id,
       name,
@@ -806,7 +807,7 @@ function PositionsPage() {
     const view = savedViews.find((v) => v.id === id);
     if (!view) return;
     const name = uniqueName(`${view.name} copy`.slice(0, 60), savedViews);
-    const copy: SavedView = { ...view, id: `view-${Date.now().toString(36)}`, name };
+    const copy: SavedView = { ...view, id: newViewId(), name };
     const before = savedViews;
     setPrefs((prev) => ({ ...prev, savedViews: [...prev.savedViews, copy].slice(-25) }));
     setStatusMessage(
