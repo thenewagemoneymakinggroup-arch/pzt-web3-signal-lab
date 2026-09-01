@@ -259,6 +259,9 @@ function PositionsPage() {
   const queryClient = useQueryClient();
 
   const { prefs, setPrefs, hydrated } = usePositionsViewPrefs();
+  // Mirror saved views (and which one is applied) to the signed-in account so
+  // they come back when the app is closed and reopened, on any device.
+  useSavedViewsSync(prefs, setPrefs, hydrated);
   const { sortKey, sortDir, statusFilter } = prefs;
   const search = prefs.search;
   const setSearch = (value: string) =>
