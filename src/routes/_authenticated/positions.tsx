@@ -2115,6 +2115,21 @@ function PositionsPage() {
               )}
               {exporting ? "Exporting…" : "Export CSV"}
             </Button>
+            {/* Captures the table's current filters, sort order and columns as a new saved view. */}
+            <Button
+              size="sm"
+              variant="outline"
+              title="Save the current view to the Views menu"
+              aria-label="Save the current view — filters, sort order and visible columns — to the Views menu"
+              onClick={() => {
+                setRenamingViewId(null);
+                setViewName("");
+                setSavingView(true);
+              }}
+            >
+              <Bookmark aria-hidden className="size-4" />
+              Save view
+            </Button>
             <DropdownMenu
               open={viewsOpen}
               onOpenChange={(open) => {
