@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageContainer } from "@/components/layout/AppShell";
+import { SavedViewsMenu } from "@/components/views/SavedViewsMenu";
 import { Panel, PlaceholderBlock, SectionHeader } from "@/components/common/panels";
 
 export const Route = createFileRoute("/more")({
@@ -37,6 +38,9 @@ function MorePage() {
       title="Workspace modules"
       description="Placeholders for modules scheduled in later, explicitly authorised phases."
     >
+      <div className="mb-4 flex flex-wrap justify-end gap-2">
+        <SavedViewsMenu surface="More" />
+      </div>
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {MODULES.map(([title, note]) => (
           <Panel key={title} as="article" className="min-w-0">
