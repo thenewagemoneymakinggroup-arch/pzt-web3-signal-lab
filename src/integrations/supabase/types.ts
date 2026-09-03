@@ -59,6 +59,83 @@ export type Database = {
         }
         Relationships: []
       }
+      saved_view_history: {
+        Row: {
+          applied_at: string
+          config: Json
+          created_at: string
+          description: string
+          id: string
+          name: string
+          user_id: string
+          view_id: string | null
+        }
+        Insert: {
+          applied_at?: string
+          config?: Json
+          created_at?: string
+          description?: string
+          id?: string
+          name: string
+          user_id: string
+          view_id?: string | null
+        }
+        Update: {
+          applied_at?: string
+          config?: Json
+          created_at?: string
+          description?: string
+          id?: string
+          name?: string
+          user_id?: string
+          view_id?: string | null
+        }
+        Relationships: []
+      }
+      saved_view_shares: {
+        Row: {
+          accepted_at: string | null
+          created_at: string
+          id: string
+          owner_id: string
+          role: string
+          shared_with_email: string
+          shared_with_user_id: string | null
+          updated_at: string
+          view_id: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          created_at?: string
+          id?: string
+          owner_id: string
+          role?: string
+          shared_with_email: string
+          shared_with_user_id?: string | null
+          updated_at?: string
+          view_id: string
+        }
+        Update: {
+          accepted_at?: string | null
+          created_at?: string
+          id?: string
+          owner_id?: string
+          role?: string
+          shared_with_email?: string
+          shared_with_user_id?: string | null
+          updated_at?: string
+          view_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saved_view_shares_view_id_fkey"
+            columns: ["view_id"]
+            isOneToOne: false
+            referencedRelation: "saved_views"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       saved_views: {
         Row: {
           config: Json
