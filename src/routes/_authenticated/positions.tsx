@@ -3806,6 +3806,36 @@ function PositionsPage() {
         </DialogContent>
       </Dialog>
 
+      {/* Modal editor for a saved view's name, description and filters. */}
+      <SavedViewEditDialog
+        view={editingViewDetails}
+        existingNames={savedViews.map((v) => v.name)}
+        onOpenChange={(next) => {
+          if (!next) setEditingViewDetails(null);
+        }}
+        onSave={(nextView) => {
+          setPrefs((prev) => ({
+            ...prev,
+            savedViews: prev.savedViews.map((v) => (v.id === nextView.id ? nextView : v)),
+            ...(prev.activeViewId === nextView.id
+              ? {
+                  sortKey: nextView.sortKey,
+                  sortDir: nextView.sortDir,
+                  statusFilter: nextView.statusFilter,
+                  search: nextView.search,
+                  hiddenColumns: nextView.hiddenColumns,
+                  columnOrder: nextView.columnOrder,
+                  lastAppliedViewName: nextView.name,
+                }
+              : {}),
+          }));
+          setStatusMessage(`Saved view “${nextView.name}” updated.`);
+          toast.success(`Saved view “${nextView.name}” updated`);
+        }}
+      />
+
+
+
 
     </PageContainer>
   );
