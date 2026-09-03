@@ -37,6 +37,7 @@ import {
 
 import { toast } from "sonner";
 import { useSavedViewsSync } from "@/lib/saved-views-sync";
+import { SavedViewEditDialog } from "@/components/views/SavedViewEditDialog";
 import { PageContainer } from "@/components/layout/AppShell";
 import {
   EmptyState,
@@ -266,6 +267,8 @@ function PositionsPage() {
   // Mirror saved views (and which one is applied) to the signed-in account so
   // they come back when the app is closed and reopened, on any device.
   useSavedViewsSync(prefs, setPrefs, hydrated);
+  // Saved view opened in the edit modal (name, description and filters).
+  const [editingViewDetails, setEditingViewDetails] = useState<SavedView | null>(null);
   const { sortKey, sortDir, statusFilter } = prefs;
   const search = prefs.search;
   const setSearch = (value: string) =>
@@ -3139,6 +3142,18 @@ function PositionsPage() {
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               className="min-h-11 sm:min-h-9"
+                              aria-label={`Edit saved view ${view.name} in a dialog: change its name, description and filters`}
+                              onSelect={(event) => {
+                                event.preventDefault();
+                                setViewsOpen(false);
+                                setEditingViewDetails(view);
+                              }}
+                            >
+                              <Pencil aria-hidden className="size-4" />
+                              Edit details…
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              className="min-h-11 sm:min-h-9"
                               aria-label={`Duplicate saved view ${view.name}`}
                               onSelect={(event) => {
                                 event.preventDefault();
@@ -3790,6 +3805,36 @@ function PositionsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Modal editor for a saved view's name, description and filters. */}
+      <SavedViewEditDialog
+        view={editingViewDetails}
+        existingNames={savedViews.map((v) => v.name)}
+        onOpenChange={(next) => {
+          if (!next) setEditingViewDetails(null);
+        }}
+        onSave={(nextView) => {
+          setPrefs((prev) => ({
+            ...prev,
+            savedViews: prev.savedViews.map((v) => (v.id === nextView.id ? nextView : v)),
+            ...(prev.activeViewId === nextView.id
+              ? {
+                  sortKey: nextView.sortKey,
+                  sortDir: nextView.sortDir,
+                  statusFilter: nextView.statusFilter,
+                  search: nextView.search,
+                  hiddenColumns: nextView.hiddenColumns,
+                  columnOrder: nextView.columnOrder,
+                  lastAppliedViewName: nextView.name,
+                }
+              : {}),
+          }));
+          setStatusMessage(`Saved view “${nextView.name}” updated.`);
+          toast.success(`Saved view “${nextView.name}” updated`);
+        }}
+      />
+
+
 
 
     </PageContainer>
