@@ -14,6 +14,43 @@ export type Density = "comfortable" | "compact";
 /** Ordering applied to the saved views list inside the Views menu. */
 export type ViewSort = "manual" | "name" | "recent";
 
+export type ReportTimeframe = "24h" | "7d" | "30d" | "90d";
+export type ReportChart = "line" | "area" | "bars";
+export type ReportMetric = "pnl" | "exposure" | "volume";
+
+/** Report page settings captured inside a saved view. */
+export type ReportSettings = {
+  timeframe: ReportTimeframe;
+  chart: ReportChart;
+  metric: ReportMetric;
+};
+
+export const DEFAULT_REPORT: ReportSettings = {
+  timeframe: "30d",
+  chart: "line",
+  metric: "pnl",
+};
+
+const TIMEFRAMES: ReportTimeframe[] = ["24h", "7d", "30d", "90d"];
+const CHARTS: ReportChart[] = ["line", "area", "bars"];
+const METRICS: ReportMetric[] = ["pnl", "exposure", "volume"];
+
+/** Reads report settings out of unknown stored data, falling back to defaults. */
+export function parseReportSettings(value: unknown): ReportSettings {
+  const raw = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
+  return {
+    timeframe: TIMEFRAMES.includes(raw["timeframe"] as ReportTimeframe)
+      ? (raw["timeframe"] as ReportTimeframe)
+      : DEFAULT_REPORT.timeframe,
+    chart: CHARTS.includes(raw["chart"] as ReportChart)
+      ? (raw["chart"] as ReportChart)
+      : DEFAULT_REPORT.chart,
+    metric: METRICS.includes(raw["metric"] as ReportMetric)
+      ? (raw["metric"] as ReportMetric)
+      : DEFAULT_REPORT.metric,
+  };
+}
+
 /** A named snapshot of filters, sort order, and visible columns. */
 export type SavedView = {
   id: string;
@@ -30,6 +67,8 @@ export type SavedView = {
   pinned: boolean;
   /** Epoch ms of the last time this view was applied, used by the "last applied" ordering. */
   lastAppliedAt: number | null;
+  /** Report page settings (timeframe, chart type, metric) captured by this view. */
+  report: ReportSettings;
 };
 
 export type PositionsViewPrefs = {
@@ -118,6 +157,7 @@ export function parseSavedViews(value: unknown): SavedView[] {
         typeof item["lastAppliedAt"] === "number" && Number.isFinite(item["lastAppliedAt"])
           ? (item["lastAppliedAt"] as number)
           : null,
+      report: parseReportSettings(item["report"]),
     }));
 
 }

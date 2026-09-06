@@ -20,6 +20,7 @@ const toConfig = (view: SavedView) => ({
   search: view.search,
   hiddenColumns: view.hiddenColumns,
   columnOrder: view.columnOrder,
+  report: view.report,
 });
 
 const fromRow = (row: {

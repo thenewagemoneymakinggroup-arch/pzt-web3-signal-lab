@@ -16,6 +16,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BotRouteImport } from './routes/bot'
 import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as MoreRouteImport } from './routes/more'
+import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as AuthenticatedPositionsRouteImport } from './routes/_authenticated/positions'
 
 const IndexRoute = IndexRouteImport.update({
@@ -52,6 +53,11 @@ const MoreRoute = MoreRouteImport.update({
   path: '/more',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReportsRoute = ReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedPositionsRoute = AuthenticatedPositionsRouteImport.update({
   id: '/positions',
   path: '/positions',
@@ -65,6 +71,7 @@ export interface FileRoutesByFullPath {
   '/bot': typeof BotRoute
   '/discover': typeof DiscoverRoute
   '/more': typeof MoreRoute
+  '/reports': typeof ReportsRoute
   '/positions': typeof AuthenticatedPositionsRoute
 }
 export interface FileRoutesByTo {
@@ -74,6 +81,7 @@ export interface FileRoutesByTo {
   '/bot': typeof BotRoute
   '/discover': typeof DiscoverRoute
   '/more': typeof MoreRoute
+  '/reports': typeof ReportsRoute
   '/positions': typeof AuthenticatedPositionsRoute
 }
 export interface FileRoutesById {
@@ -85,14 +93,30 @@ export interface FileRoutesById {
   '/bot': typeof BotRoute
   '/discover': typeof DiscoverRoute
   '/more': typeof MoreRoute
+  '/reports': typeof ReportsRoute
   '/_authenticated/positions': typeof AuthenticatedPositionsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/account' | '/auth' | '/bot' | '/discover' | '/more' | '/positions'
+    | '/'
+    | '/account'
+    | '/auth'
+    | '/bot'
+    | '/discover'
+    | '/more'
+    | '/reports'
+    | '/positions'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/account' | '/auth' | '/bot' | '/discover' | '/more' | '/positions'
+  to:
+    | '/'
+    | '/account'
+    | '/auth'
+    | '/bot'
+    | '/discover'
+    | '/more'
+    | '/reports'
+    | '/positions'
   id:
     | '__root__'
     | '/'
@@ -102,6 +126,7 @@ export interface FileRouteTypes {
     | '/bot'
     | '/discover'
     | '/more'
+    | '/reports'
     | '/_authenticated/positions'
   fileRoutesById: FileRoutesById
 }
@@ -113,6 +138,7 @@ export interface RootRouteChildren {
   BotRoute: typeof BotRoute
   DiscoverRoute: typeof DiscoverRoute
   MoreRoute: typeof MoreRoute
+  ReportsRoute: typeof ReportsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -166,6 +192,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MoreRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/reports': {
+      id: '/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof ReportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/positions': {
       id: '/_authenticated/positions'
       path: '/positions'
@@ -195,6 +228,7 @@ const rootRouteChildren: RootRouteChildren = {
   BotRoute: BotRoute,
   DiscoverRoute: DiscoverRoute,
   MoreRoute: MoreRoute,
+  ReportsRoute: ReportsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

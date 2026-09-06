@@ -38,6 +38,7 @@ import {
 import { toast } from "sonner";
 import { useSavedViewsSync } from "@/lib/saved-views-sync";
 import { SavedViewEditDialog } from "@/components/views/SavedViewEditDialog";
+import { DEFAULT_REPORT } from "@/lib/positions-view-prefs";
 import { PageContainer } from "@/components/layout/AppShell";
 import {
   EmptyState,
@@ -732,6 +733,7 @@ function PositionsPage() {
       id,
       name,
       description: "",
+      report: prefs.savedViews.find((v) => v.id === prefs.activeViewId)?.report ?? DEFAULT_REPORT,
       ...snapshotOfCurrent(),
       pinned: false,
       lastAppliedAt: null,
