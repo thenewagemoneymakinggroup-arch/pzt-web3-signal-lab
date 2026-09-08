@@ -5,6 +5,7 @@ import {
   Bot,
   UserRound,
   MoreHorizontal,
+  BarChart3,
   type LucideIcon,
 } from "lucide-react";
 
@@ -33,6 +34,12 @@ export const NAV_ITEMS: NavItem[] = [
     to: "/discover",
     icon: Compass,
     description: "Market intelligence and research",
+  },
+  {
+    label: "Reports",
+    to: "/reports",
+    icon: BarChart3,
+    description: "Performance reporting with saved views",
   },
   { label: "Bot", to: "/bot", icon: Bot, description: "Autonomy and risk controls" },
   { label: "Account", to: "/account", icon: UserRound, description: "Profile, wallets, security" },
