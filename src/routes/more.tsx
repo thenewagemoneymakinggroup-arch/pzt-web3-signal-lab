@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { PageContainer } from "@/components/layout/AppShell";
 import { SavedViewsMenu } from "@/components/views/SavedViewsMenu";
 import { Panel, PlaceholderBlock, SectionHeader } from "@/components/common/panels";
+import { Link } from "@tanstack/react-router";
+import { BarChart3 } from "lucide-react";
 
 export const Route = createFileRoute("/more")({
   head: () => ({
@@ -41,6 +43,19 @@ function MorePage() {
       <div className="mb-4 flex flex-wrap justify-end gap-2">
         <SavedViewsMenu surface="More" />
       </div>
+      <Panel as="section" className="mb-4 min-w-0">
+        <SectionHeader
+          title="Reports"
+          description="Performance reporting whose filters and charts are saved into your applied view."
+        />
+        <Link
+          to="/reports"
+          className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-md border border-border px-4 font-medium focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
+        >
+          <BarChart3 aria-hidden className="size-4" />
+          Open reports
+        </Link>
+      </Panel>
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {MODULES.map(([title, note]) => (
           <Panel key={title} as="article" className="min-w-0">
