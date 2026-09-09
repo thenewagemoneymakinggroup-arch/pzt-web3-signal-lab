@@ -38,6 +38,11 @@ import {
 import { toast } from "sonner";
 import { useSavedViewsSync } from "@/lib/saved-views-sync";
 import { SavedViewEditDialog } from "@/components/views/SavedViewEditDialog";
+import {
+  ViewHistoryDialog,
+  type HistoryEntry,
+} from "@/components/views/ViewHistoryDialog";
+import { recordViewApplied } from "@/lib/saved-view-history.functions";
 import { DEFAULT_REPORT } from "@/lib/positions-view-prefs";
 import { PageContainer } from "@/components/layout/AppShell";
 import {
