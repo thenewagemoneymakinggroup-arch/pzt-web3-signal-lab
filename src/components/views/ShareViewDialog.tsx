@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Trash2 } from "lucide-react";
+import { Copy, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { listSharesSent, revokeShare, shareView } from "@/lib/saved-view-sharing.functions";
+import { buildShareLink } from "@/lib/view-share-link";
 import type { SavedView } from "@/lib/positions-view-prefs";
 
 type Share = { id: string; viewId: string; email: string; role: "viewer" | "editor"; accepted: boolean };

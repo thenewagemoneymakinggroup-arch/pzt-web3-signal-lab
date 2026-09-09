@@ -3,13 +3,13 @@ import { useServerFn } from "@tanstack/react-start";
 import { History, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { clearViewHistory, listViewHistory } from "@/lib/saved-view-history.functions";
 import { parseSavedViews, type SavedView } from "@/lib/positions-view-prefs";
@@ -32,9 +32,10 @@ const timeLabel = (ms: number) =>
   });
 
 /**
- * Browse previously applied views and reopen any of them. Reopening restores the
- * exact same filters, sort order and columns, and marks the view as applied
- * (check icon and "Applied" label) everywhere it is listed.
+ * Side panel listing previously applied views so any of them can be reopened.
+ * Reopening restores the exact same filters, sort order, columns and report
+ * settings, and marks the view as applied (check icon and "Applied" label)
+ * everywhere it is listed — Positions, Discover, Bot, Account and Reports.
  */
 export function ViewHistoryDialog({
   open,
@@ -77,19 +78,23 @@ export function ViewHistoryDialog({
   }, [open, refresh]);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[min(34rem,calc(100vw-2rem))]">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="right"
+        className="flex w-[min(24rem,100vw)] flex-col gap-4 overflow-hidden"
+        aria-label="View history"
+      >
+        <SheetHeader className="text-left">
+          <SheetTitle className="flex items-center gap-2">
             <History aria-hidden className="size-4" />
             View history
-          </DialogTitle>
-          <DialogDescription>
-            The views you applied most recently. Reopen one to restore its filters and mark it as
-            applied again.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="max-h-[50vh] overflow-y-auto">
+          </SheetTitle>
+          <SheetDescription>
+            The views you applied most recently. Reopen one to restore its filters, columns and
+            report settings and mark it as applied again.
+          </SheetDescription>
+        </SheetHeader>
+        <div className="min-h-0 flex-1 overflow-y-auto">
           {loading ? (
             <p className="text-support text-muted-foreground">Loading your history…</p>
           ) : error ? (
@@ -122,6 +127,7 @@ export function ViewHistoryDialog({
                   <Button
                     size="sm"
                     variant="outline"
+                    className="shrink-0"
                     aria-label={`Reopen ${entry.name} as it was on ${timeLabel(entry.appliedAt)}`}
                     onClick={() => {
                       onReopen(entry);
@@ -136,7 +142,7 @@ export function ViewHistoryDialog({
             </ul>
           )}
         </div>
-        <DialogFooter>
+        <SheetFooter className="flex-row justify-end gap-2">
           <Button
             variant="ghost"
             disabled={entries.length === 0}
@@ -156,8 +162,8 @@ export function ViewHistoryDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Close
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }
