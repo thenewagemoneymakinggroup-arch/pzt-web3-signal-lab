@@ -2195,6 +2195,17 @@ function PositionsPage() {
               <Bookmark aria-hidden className="size-4" />
               Save view
             </Button>
+            {/* Opens the side panel of previously applied views. */}
+            <Button
+              size="sm"
+              variant="outline"
+              title="Browse views you applied before"
+              aria-label="Open the view history panel to browse and reopen views you applied before"
+              onClick={() => setHistoryOpen(true)}
+            >
+              <History aria-hidden className="size-4" />
+              History
+            </Button>
             <DropdownMenu
               open={viewsOpen}
               onOpenChange={(open) => {
@@ -3868,6 +3879,13 @@ function PositionsPage() {
       </Dialog>
 
       {/* Modal editor for a saved view's name, description and filters. */}
+      {/* Side panel listing previously applied views, reopenable with one click. */}
+      <ViewHistoryDialog
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        onReopen={reopenFromHistory}
+      />
+
       <SavedViewEditDialog
         view={editingViewDetails}
         existingNames={savedViews.map((v) => v.name)}
