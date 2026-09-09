@@ -101,6 +101,40 @@ function ReportsPage() {
     }, 400);
   };
 
+  // Saves the current report settings as their own view, so reports reapply the
+  // same way Positions views do.
+  const saveReport = () => {
+    const base = `Report · ${labelOf(TIMEFRAMES, report.timeframe)} · ${labelOf(METRICS, report.metric)}`;
+    const taken = new Set(prefs.savedViews.map((v) => v.name));
+    let name = base;
+    for (let n = 2; taken.has(name); n += 1) name = `${base} (${n})`;
+    const view: SavedView = {
+      id:
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `${Date.now()}`,
+      name,
+      description: `${labelOf(CHARTS, report.chart)} chart of ${labelOf(METRICS, report.metric)} over ${labelOf(TIMEFRAMES, report.timeframe)}.`,
+      sortKey: prefs.sortKey,
+      sortDir: prefs.sortDir,
+      statusFilter: prefs.statusFilter,
+      search: prefs.search,
+      hiddenColumns: prefs.hiddenColumns,
+      columnOrder: prefs.columnOrder,
+      pinned: false,
+      lastAppliedAt: Date.now(),
+      report,
+    };
+    setPrefs((prev) => ({
+      ...prev,
+      savedViews: [...prev.savedViews, view],
+      activeViewId: view.id,
+      lastAppliedViewName: view.name,
+    }));
+    setStatus(`Report saved as “${name}” and applied. It reopens with these settings.`);
+    toast.success(`Report saved as “${name}”`);
+  };
+
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
