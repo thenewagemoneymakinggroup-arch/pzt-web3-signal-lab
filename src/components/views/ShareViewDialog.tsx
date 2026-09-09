@@ -153,6 +153,35 @@ export function ShareViewDialog({
             {error}
           </p>
 
+          {/* A link that carries the whole view, so it opens directly in any browser. */}
+          <div className="grid gap-2">
+            <Label htmlFor="share-link">Share link</Label>
+            <div className="flex min-w-0 gap-2">
+              <Input id="share-link" readOnly value={link} className="min-w-0 flex-1" />
+              <Button
+                variant="outline"
+                className="shrink-0"
+                aria-label="Copy the share link for this view"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(link);
+                    setStatus("Share link copied. Anyone who opens it gets this exact view.");
+                    toast.success("Share link copied");
+                  } catch {
+                    setError("The link could not be copied. Select it and copy it manually.");
+                  }
+                }}
+              >
+                <Copy aria-hidden className="size-4" />
+                Copy
+              </Button>
+            </div>
+            <p className="text-support text-muted-foreground">
+              Paste this into someone else's browser and the view opens and applies straight away —
+              no file needed.
+            </p>
+          </div>
+
           <div className="grid gap-2">
             <h3 className="text-support font-medium">People with access</h3>
             {shares.length === 0 ? (

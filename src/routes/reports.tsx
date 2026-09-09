@@ -112,6 +112,16 @@ function ReportsPage() {
       description="Report layout only. Figures are placeholders until a data provider is connected."
     >
       <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+        {/* Captures the current timeframe, metric and chart style as a saved view. */}
+        <Button
+          size="sm"
+          variant="outline"
+          aria-label="Save the current report settings — timeframe, metric and chart style — as a saved view"
+          onClick={saveReport}
+        >
+          <Bookmark aria-hidden className="size-4" />
+          Save report
+        </Button>
         <SavedViewsMenu surface="Reports" />
       </div>
 
