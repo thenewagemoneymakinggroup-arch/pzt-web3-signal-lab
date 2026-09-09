@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Trash2 } from "lucide-react";
+import { Copy, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { listSharesSent, revokeShare, shareView } from "@/lib/saved-view-sharing.functions";
+import { buildShareLink } from "@/lib/view-share-link";
 import type { SavedView } from "@/lib/positions-view-prefs";
 
 type Share = { id: string; viewId: string; email: string; role: "viewer" | "editor"; accepted: boolean };
@@ -45,6 +46,7 @@ export function ShareViewDialog({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
+  const [link, setLink] = useState("");
 
   const refresh = useCallback(
     async (viewId: string) => {
@@ -63,6 +65,7 @@ export function ShareViewDialog({
     setEmail("");
     setError("");
     setStatus("");
+    setLink(buildShareLink(view, window.location.origin));
     void refresh(view.id);
   }, [view, refresh]);
 
@@ -149,6 +152,35 @@ export function ShareViewDialog({
           <p id="share-error" role="alert" aria-live="assertive" className="text-support text-destructive">
             {error}
           </p>
+
+          {/* A link that carries the whole view, so it opens directly in any browser. */}
+          <div className="grid gap-2">
+            <Label htmlFor="share-link">Share link</Label>
+            <div className="flex min-w-0 gap-2">
+              <Input id="share-link" readOnly value={link} className="min-w-0 flex-1" />
+              <Button
+                variant="outline"
+                className="shrink-0"
+                aria-label="Copy the share link for this view"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(link);
+                    setStatus("Share link copied. Anyone who opens it gets this exact view.");
+                    toast.success("Share link copied");
+                  } catch {
+                    setError("The link could not be copied. Select it and copy it manually.");
+                  }
+                }}
+              >
+                <Copy aria-hidden className="size-4" />
+                Copy
+              </Button>
+            </div>
+            <p className="text-support text-muted-foreground">
+              Paste this into someone else's browser and the view opens and applies straight away —
+              no file needed.
+            </p>
+          </div>
 
           <div className="grid gap-2">
             <h3 className="text-support font-medium">People with access</h3>

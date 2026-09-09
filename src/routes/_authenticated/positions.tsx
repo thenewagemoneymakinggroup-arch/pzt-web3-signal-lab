@@ -18,6 +18,7 @@ import {
   CheckSquare,
   Download,
   FileDown,
+  History,
   Loader2,
   Pencil,
   Pin,
@@ -38,6 +39,11 @@ import {
 import { toast } from "sonner";
 import { useSavedViewsSync } from "@/lib/saved-views-sync";
 import { SavedViewEditDialog } from "@/components/views/SavedViewEditDialog";
+import {
+  ViewHistoryDialog,
+  type HistoryEntry,
+} from "@/components/views/ViewHistoryDialog";
+import { recordViewApplied } from "@/lib/saved-view-history.functions";
 import { DEFAULT_REPORT } from "@/lib/positions-view-prefs";
 import { PageContainer } from "@/components/layout/AppShell";
 import {
@@ -268,6 +274,9 @@ function PositionsPage() {
   // Mirror saved views (and which one is applied) to the signed-in account so
   // they come back when the app is closed and reopened, on any device.
   useSavedViewsSync(prefs, setPrefs, hydrated);
+  const recordApplied = useServerFn(recordViewApplied);
+  // View history side panel.
+  const [historyOpen, setHistoryOpen] = useState(false);
   // Saved view opened in the edit modal (name, description and filters).
   const [editingViewDetails, setEditingViewDetails] = useState<SavedView | null>(null);
   const { sortKey, sortDir, statusFilter } = prefs;
@@ -895,6 +904,57 @@ function PositionsPage() {
       "View change undone. Your previous filters and visible columns are back.",
       before,
     );
+    rememberApplied(view);
+  };
+
+  /** Appends the applied view to the account's history so it can be reopened later. */
+  const rememberApplied = (view: SavedView) => {
+    recordApplied({
+      data: {
+        viewId: view.id,
+        name: view.name,
+        description: view.description,
+        config: {
+          description: view.description,
+          sortKey: view.sortKey,
+          sortDir: view.sortDir,
+          statusFilter: view.statusFilter,
+          search: view.search,
+          hiddenColumns: view.hiddenColumns,
+          columnOrder: view.columnOrder,
+          report: view.report,
+        },
+      },
+    }).catch(() => {
+      /* history is best-effort */
+    });
+  };
+
+  /** Reopens a view from the history panel with exactly the settings it had. */
+  const reopenFromHistory = (entry: HistoryEntry) => {
+    const existing = savedViews.find((v) => v.id === entry.view.id);
+    const view: SavedView = existing
+      ? { ...existing, ...entry.view, id: existing.id }
+      : entry.view;
+    setPrefs((prev) => ({
+      ...prev,
+      sortKey: view.sortKey,
+      sortDir: view.sortDir,
+      statusFilter: view.statusFilter,
+      search: view.search,
+      hiddenColumns: view.hiddenColumns,
+      columnOrder: orderColumns(view.columnOrder),
+      activeViewId: view.id,
+      lastAppliedViewName: view.name,
+      savedViews: existing
+        ? prev.savedViews.map((v) =>
+            v.id === view.id ? { ...view, lastAppliedAt: Date.now() } : v,
+          )
+        : [...prev.savedViews, { ...view, lastAppliedAt: Date.now() }],
+    }));
+    rememberApplied(view);
+    setStatusMessage(`Reopened “${view.name}” from history. It is applied again.`);
+    toast.success(`Reopened “${view.name}”`);
   };
 
   const deleteView = (id: string) => {
@@ -2135,6 +2195,17 @@ function PositionsPage() {
             >
               <Bookmark aria-hidden className="size-4" />
               Save view
+            </Button>
+            {/* Opens the side panel of previously applied views. */}
+            <Button
+              size="sm"
+              variant="outline"
+              title="Browse views you applied before"
+              aria-label="Open the view history panel to browse and reopen views you applied before"
+              onClick={() => setHistoryOpen(true)}
+            >
+              <History aria-hidden className="size-4" />
+              History
             </Button>
             <DropdownMenu
               open={viewsOpen}
@@ -3809,6 +3880,13 @@ function PositionsPage() {
       </Dialog>
 
       {/* Modal editor for a saved view's name, description and filters. */}
+      {/* Side panel listing previously applied views, reopenable with one click. */}
+      <ViewHistoryDialog
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        onReopen={reopenFromHistory}
+      />
+
       <SavedViewEditDialog
         view={editingViewDetails}
         existingNames={savedViews.map((v) => v.name)}
