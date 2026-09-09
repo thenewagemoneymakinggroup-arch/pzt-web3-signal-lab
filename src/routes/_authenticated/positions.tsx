@@ -18,6 +18,7 @@ import {
   CheckSquare,
   Download,
   FileDown,
+  History,
   Loader2,
   Pencil,
   Pin,

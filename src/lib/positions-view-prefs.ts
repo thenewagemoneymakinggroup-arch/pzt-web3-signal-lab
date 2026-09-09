@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import {
   COLUMN_IDS,
   DEFAULT_HIDDEN_COLUMNS,
@@ -247,7 +247,7 @@ export function usePositionsViewPrefs() {
     };
   }, []);
 
-  const setPrefs = useCallback<React.Dispatch<React.SetStateAction<PositionsViewPrefs>>>(
+  const setPrefs = useCallback<Dispatch<SetStateAction<PositionsViewPrefs>>>(
     (update) => {
       writeStore(typeof update === "function" ? update(store) : update);
     },
