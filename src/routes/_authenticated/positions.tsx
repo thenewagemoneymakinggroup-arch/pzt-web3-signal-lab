@@ -273,6 +273,9 @@ function PositionsPage() {
   // Mirror saved views (and which one is applied) to the signed-in account so
   // they come back when the app is closed and reopened, on any device.
   useSavedViewsSync(prefs, setPrefs, hydrated);
+  const recordApplied = useServerFn(recordViewApplied);
+  // View history side panel.
+  const [historyOpen, setHistoryOpen] = useState(false);
   // Saved view opened in the edit modal (name, description and filters).
   const [editingViewDetails, setEditingViewDetails] = useState<SavedView | null>(null);
   const { sortKey, sortDir, statusFilter } = prefs;
