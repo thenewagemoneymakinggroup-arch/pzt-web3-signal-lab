@@ -21,6 +21,7 @@ import {
   type ReportMetric,
   type ReportSettings,
   type ReportTimeframe,
+  type SavedView,
 } from "@/lib/positions-view-prefs";
 import { useSavedViewsSync } from "@/lib/saved-views-sync";
 
