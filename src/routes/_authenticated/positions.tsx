@@ -903,6 +903,57 @@ function PositionsPage() {
       "View change undone. Your previous filters and visible columns are back.",
       before,
     );
+    rememberApplied(view);
+  };
+
+  /** Appends the applied view to the account's history so it can be reopened later. */
+  const rememberApplied = (view: SavedView) => {
+    recordApplied({
+      data: {
+        viewId: view.id,
+        name: view.name,
+        description: view.description,
+        config: {
+          description: view.description,
+          sortKey: view.sortKey,
+          sortDir: view.sortDir,
+          statusFilter: view.statusFilter,
+          search: view.search,
+          hiddenColumns: view.hiddenColumns,
+          columnOrder: view.columnOrder,
+          report: view.report,
+        },
+      },
+    }).catch(() => {
+      /* history is best-effort */
+    });
+  };
+
+  /** Reopens a view from the history panel with exactly the settings it had. */
+  const reopenFromHistory = (entry: HistoryEntry) => {
+    const existing = savedViews.find((v) => v.id === entry.view.id);
+    const view: SavedView = existing
+      ? { ...existing, ...entry.view, id: existing.id }
+      : entry.view;
+    setPrefs((prev) => ({
+      ...prev,
+      sortKey: view.sortKey,
+      sortDir: view.sortDir,
+      statusFilter: view.statusFilter,
+      search: view.search,
+      hiddenColumns: view.hiddenColumns,
+      columnOrder: orderColumns(view.columnOrder),
+      activeViewId: view.id,
+      lastAppliedViewName: view.name,
+      savedViews: existing
+        ? prev.savedViews.map((v) =>
+            v.id === view.id ? { ...view, lastAppliedAt: Date.now() } : v,
+          )
+        : [...prev.savedViews, { ...view, lastAppliedAt: Date.now() }],
+    }));
+    rememberApplied(view);
+    setStatusMessage(`Reopened “${view.name}” from history. It is applied again.`);
+    toast.success(`Reopened “${view.name}”`);
   };
 
   const deleteView = (id: string) => {
