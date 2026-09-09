@@ -46,6 +46,7 @@ export function ShareViewDialog({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
+  const [link, setLink] = useState("");
 
   const refresh = useCallback(
     async (viewId: string) => {
@@ -64,6 +65,7 @@ export function ShareViewDialog({
     setEmail("");
     setError("");
     setStatus("");
+    setLink(buildShareLink(view, window.location.origin));
     void refresh(view.id);
   }, [view, refresh]);
 
