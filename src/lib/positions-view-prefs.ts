@@ -204,30 +204,57 @@ function parse(raw: string | null): PositionsViewPrefs {
 }
 
 /**
+ * One shared copy of the view settings for the whole app. Every screen and the
+ * Views menu read and write the same store, so saving a view on Reports (or any
+ * other page) is immediately visible everywhere instead of being overwritten by
+ * another component's older copy.
+ */
+let store: PositionsViewPrefs = DEFAULT_PREFS;
+let storeHydrated = false;
+const listeners = new Set<() => void>();
+
+function writeStore(next: PositionsViewPrefs) {
+  store = next;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    /* storage unavailable — keep in-memory state */
+  }
+  listeners.forEach((listener) => listener());
+}
+
+/**
  * Persists the positions list view (sort column, direction, status filter, search, selected row,
  * scroll offset, visible columns, column order, row density, and named saved views) to
  * localStorage so it survives reloads and future sessions. Reads happen after
  * hydration to keep SSR markup stable.
  */
 export function usePositionsViewPrefs() {
-  const [prefs, setPrefs] = useState<PositionsViewPrefs>(DEFAULT_PREFS);
-  const [hydrated, setHydrated] = useState(false);
+  const [snapshot, setSnapshot] = useState<PositionsViewPrefs>(store);
+  const [hydrated, setHydrated] = useState(storeHydrated);
 
   useEffect(() => {
-    setPrefs(parse(window.localStorage.getItem(STORAGE_KEY)));
+    const listener = () => setSnapshot(store);
+    listeners.add(listener);
+    if (!storeHydrated) {
+      store = parse(window.localStorage.getItem(STORAGE_KEY));
+      storeHydrated = true;
+    }
+    setSnapshot(store);
     setHydrated(true);
+    return () => {
+      listeners.delete(listener);
+    };
   }, []);
 
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
-    } catch {
-      /* storage unavailable — keep in-memory state */
-    }
-  }, [hydrated, prefs]);
+  const setPrefs = useCallback<React.Dispatch<React.SetStateAction<PositionsViewPrefs>>>(
+    (update) => {
+      writeStore(typeof update === "function" ? update(store) : update);
+    },
+    [],
+  );
 
-  return { prefs, setPrefs, hydrated };
+  return { prefs: snapshot, setPrefs, hydrated };
 }
 
 /** UUID check used when syncing views to the account (the backend id column is a uuid). */
