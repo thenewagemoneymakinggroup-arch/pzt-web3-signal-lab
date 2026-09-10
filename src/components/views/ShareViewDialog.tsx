@@ -78,7 +78,15 @@ export function ShareViewDialog({
     }
     setBusy(true);
     try {
-      await invite({ data: { viewId: view.id, email: value, role } });
+      await invite({
+        data: {
+          viewId: view.id,
+          email: value,
+          role,
+          viewName: view.name,
+          shareUrl: buildShareLink(view, window.location.origin),
+        },
+      });
       setEmail("");
       setError("");
       setStatus(`${value} can now see “${view.name}” on Discover, Bot and Account.`);
