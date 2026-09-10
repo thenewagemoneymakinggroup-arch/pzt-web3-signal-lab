@@ -79,22 +79,46 @@ export const shareView = createServerFn({ method: "POST" })
         viewId: z.string().uuid(),
         email: z.string().trim().email().max(200),
         role: z.enum(["viewer", "editor"]).default("viewer"),
+        viewName: z.string().trim().max(200).optional(),
+        shareUrl: z.string().url().max(4000).optional(),
       })
       .parse(data),
   )
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
+    const recipient = data.email.toLowerCase();
     const { error } = await context.supabase.from("saved_view_shares").upsert(
       {
         view_id: data.viewId,
         owner_id: context.userId,
-        shared_with_email: data.email.toLowerCase(),
+        shared_with_email: recipient,
         role: data.role,
       },
       { onConflict: "view_id,shared_with_email" },
     );
     if (error) throw new Error(error.message);
-    return { shared: true };
+
+    // Let the invited person know by email. A failed send must not undo the
+    // invitation itself — the share row is what grants access.
+    try {
+      const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
+      const inviterEmail =
+        ((context.claims as Record<string, unknown>)?.["email"] as string | undefined) ??
+        "A PZT Web3 Signal Lab user";
+      await sendTemplateEmail("view-invite", recipient, {
+        idempotencyKey: `view-invite-${data.viewId}-${recipient}`,
+        templateData: {
+          viewName: data.viewName ?? "a saved view",
+          inviterEmail,
+          role: data.role,
+          shareUrl: data.shareUrl,
+        },
+      });
+    } catch (sendError) {
+      console.error("Shared view invitation email failed", sendError);
+      return { shared: true, emailed: false };
+    }
+    return { shared: true, emailed: true };
   });
 
 /** Removes an invitation the caller created. */
