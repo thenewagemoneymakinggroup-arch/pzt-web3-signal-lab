@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 
 import { template as viewInviteTemplate } from './view-invite'
+import { template as viewUpdatedTemplate } from './view-updated'
 
 export interface TemplateEntry {
   component: ComponentType<any>
@@ -21,4 +22,5 @@ export interface TemplateEntry {
  */
 export const TEMPLATES: Record<string, TemplateEntry> = {
   'view-invite': viewInviteTemplate,
+  'view-updated': viewUpdatedTemplate,
 }
