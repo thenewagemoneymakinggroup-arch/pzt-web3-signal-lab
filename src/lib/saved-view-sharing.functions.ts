@@ -121,6 +121,59 @@ export const shareView = createServerFn({ method: "POST" })
     return { shared: true, emailed: true };
   });
 
+/**
+ * Tells everyone invited to a view that its filters or description changed, so
+ * they can open the latest version instead of an outdated copy.
+ */
+export const notifyViewUpdated = createServerFn({ method: "POST" })
+  .inputValidator((data) =>
+    z
+      .object({
+        viewId: z.string().uuid(),
+        viewName: z.string().trim().max(200),
+        description: z.string().trim().max(400).default(""),
+        changeSummary: z.string().trim().max(400).default("The filters were updated."),
+        shareUrl: z.string().url().max(4000).optional(),
+        revision: z.string().trim().max(80).optional(),
+      })
+      .parse(data),
+  )
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { data: shares, error } = await context.supabase
+      .from("saved_view_shares")
+      .select("shared_with_email")
+      .eq("view_id", data.viewId)
+      .eq("owner_id", context.userId);
+    if (error) throw new Error(error.message);
+    const recipients = (shares ?? []).map((row) => row.shared_with_email);
+    if (recipients.length === 0) return { notified: 0 };
+
+    const ownerEmail =
+      ((context.claims as Record<string, unknown>)?.["email"] as string | undefined) ??
+      "A PZT Web3 Signal Lab user";
+    const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
+    let notified = 0;
+    for (const recipient of recipients) {
+      try {
+        await sendTemplateEmail("view-updated", recipient, {
+          idempotencyKey: `view-updated-${data.viewId}-${recipient}-${data.revision ?? Date.now()}`,
+          templateData: {
+            viewName: data.viewName,
+            ownerEmail,
+            description: data.description,
+            changeSummary: data.changeSummary,
+            shareUrl: data.shareUrl,
+          },
+        });
+        notified += 1;
+      } catch (sendError) {
+        console.error("Shared view update email failed", sendError);
+      }
+    }
+    return { notified };
+  });
+
 /** Removes an invitation the caller created. */
 export const revokeShare = createServerFn({ method: "POST" })
   .inputValidator((data) => z.object({ shareId: z.string().uuid() }).parse(data))
