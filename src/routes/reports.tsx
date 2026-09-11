@@ -189,6 +189,15 @@ function ReportsPage() {
           <Bookmark aria-hidden className="size-4" />
           Save report
         </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          aria-label="Open the view history panel to browse and reopen report views you applied before"
+          onClick={() => setHistoryOpen(true)}
+        >
+          <History aria-hidden className="size-4" />
+          History
+        </Button>
         <SavedViewsMenu surface="Reports" />
       </div>
 
@@ -292,6 +301,12 @@ function ReportsPage() {
           </div>
         </Panel>
       </div>
+
+      <ViewHistoryDialog
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        onReopen={reopenFromHistory}
+      />
 
       <p role="status" aria-live="polite" className="sr-only">
         {status}
