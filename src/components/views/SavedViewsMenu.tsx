@@ -22,8 +22,9 @@ import { useSavedViewsSync } from "@/lib/saved-views-sync";
 import { SavedViewEditDialog } from "@/components/views/SavedViewEditDialog";
 import { ShareViewDialog } from "@/components/views/ShareViewDialog";
 import { ViewHistoryDialog, type HistoryEntry } from "@/components/views/ViewHistoryDialog";
-import { listSharedWithMe } from "@/lib/saved-view-sharing.functions";
+import { listSharedWithMe, notifyViewUpdated } from "@/lib/saved-view-sharing.functions";
 import { recordViewApplied } from "@/lib/saved-view-history.functions";
+import { buildShareLink } from "@/lib/view-share-link";
 import {
   applyImport,
   buildViewsFile,
@@ -57,6 +58,7 @@ export function SavedViewsMenu({ surface }: { surface: string }) {
   useSavedViewsSync(prefs, setPrefs, hydrated);
   const loadShared = useServerFn(listSharedWithMe);
   const record = useServerFn(recordViewApplied);
+  const notifyUpdate = useServerFn(notifyViewUpdated);
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState("");
   const [editing, setEditing] = useState<SavedView | null>(null);
@@ -136,6 +138,7 @@ export function SavedViewsMenu({ surface }: { surface: string }) {
   };
 
   const saveEdits = (next: SavedView) => {
+    const before = prefs.savedViews.find((v) => v.id === next.id);
     setPrefs((prev) => ({
       ...prev,
       savedViews: prev.savedViews.map((v) => (v.id === next.id ? next : v)),
@@ -144,6 +147,38 @@ export function SavedViewsMenu({ surface }: { surface: string }) {
     }));
     setStatus(`Saved view “${next.name}” updated.`);
     toast.success(`Saved view “${next.name}” updated`);
+
+    // Everyone invited to this view is told the filters or description changed,
+    // so they open the latest version rather than an outdated copy.
+    const filtersChanged =
+      !before ||
+      before.sortKey !== next.sortKey ||
+      before.sortDir !== next.sortDir ||
+      before.statusFilter !== next.statusFilter ||
+      before.search !== next.search ||
+      before.hiddenColumns.join() !== next.hiddenColumns.join() ||
+      before.columnOrder.join() !== next.columnOrder.join() ||
+      JSON.stringify(before.report) !== JSON.stringify(next.report);
+    const descriptionChanged = (before?.description ?? "") !== next.description;
+    if (!filtersChanged && !descriptionChanged) return;
+    const summary =
+      filtersChanged && descriptionChanged
+        ? "The filters and description were updated."
+        : filtersChanged
+          ? "The filters were updated."
+          : "The description was updated.";
+    notifyUpdate({
+      data: {
+        viewId: next.id,
+        viewName: next.name,
+        description: next.description,
+        changeSummary: summary,
+        shareUrl: buildShareLink(next, window.location.origin),
+        revision: String(Date.now()),
+      },
+    }).catch(() => {
+      /* the view is saved regardless; notifying is best-effort */
+    });
   };
 
   const reopenFromHistory = (entry: HistoryEntry) => {

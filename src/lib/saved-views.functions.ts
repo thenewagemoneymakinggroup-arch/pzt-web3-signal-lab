@@ -34,6 +34,47 @@ export const listSavedViews = createServerFn({ method: "GET" })
     }));
   });
 
+/** Dates and invitations per saved view, for the Views dashboard. */
+export const listViewsOverview = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const [views, shares] = await Promise.all([
+      context.supabase
+        .from("saved_views")
+        .select("id, name, created_at, updated_at, last_applied_at, pinned, is_applied")
+        .eq("user_id", context.userId)
+        .order("created_at", { ascending: false }),
+      context.supabase
+        .from("saved_view_shares")
+        .select("view_id, shared_with_email, role, accepted_at")
+        .eq("owner_id", context.userId),
+    ]);
+    if (views.error) throw new Error(views.error.message);
+    if (shares.error) throw new Error(shares.error.message);
+
+    const byView = new Map<string, { email: string; role: string; accepted: boolean }[]>();
+    for (const row of shares.data ?? []) {
+      const list = byView.get(row.view_id) ?? [];
+      list.push({
+        email: row.shared_with_email,
+        role: row.role,
+        accepted: row.accepted_at !== null,
+      });
+      byView.set(row.view_id, list);
+    }
+
+    return (views.data ?? []).map((row) => ({
+      id: row.id,
+      name: row.name,
+      pinned: row.pinned,
+      applied: row.is_applied,
+      createdAt: Date.parse(row.created_at),
+      updatedAt: Date.parse(row.updated_at),
+      lastAppliedAt: row.last_applied_at ? Date.parse(row.last_applied_at) : null,
+      invited: byView.get(row.id) ?? [],
+    }));
+  });
+
 /** Replaces the user's saved views with the given list (delete removed, upsert the rest). */
 export const syncSavedViews = createServerFn({ method: "POST" })
   .inputValidator((data) =>
