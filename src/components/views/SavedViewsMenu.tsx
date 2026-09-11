@@ -58,6 +58,7 @@ export function SavedViewsMenu({ surface }: { surface: string }) {
   useSavedViewsSync(prefs, setPrefs, hydrated);
   const loadShared = useServerFn(listSharedWithMe);
   const record = useServerFn(recordViewApplied);
+  const notifyUpdate = useServerFn(notifyViewUpdated);
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState("");
   const [editing, setEditing] = useState<SavedView | null>(null);
