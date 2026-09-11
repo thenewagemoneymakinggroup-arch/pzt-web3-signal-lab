@@ -18,6 +18,7 @@ import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as MoreRouteImport } from './routes/more'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ViewRouteImport } from './routes/view'
+import { Route as ViewsRouteImport } from './routes/views'
 import { Route as AuthenticatedPositionsRouteImport } from './routes/_authenticated/positions'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
@@ -67,6 +68,11 @@ const ViewRoute = ViewRouteImport.update({
   path: '/view',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ViewsRoute = ViewsRouteImport.update({
+  id: '/views',
+  path: '/views',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedPositionsRoute = AuthenticatedPositionsRouteImport.update({
   id: '/positions',
   path: '/positions',
@@ -98,6 +104,7 @@ export interface FileRoutesByFullPath {
   '/more': typeof MoreRoute
   '/reports': typeof ReportsRoute
   '/view': typeof ViewRoute
+  '/views': typeof ViewsRoute
   '/positions': typeof AuthenticatedPositionsRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -112,6 +119,7 @@ export interface FileRoutesByTo {
   '/more': typeof MoreRoute
   '/reports': typeof ReportsRoute
   '/view': typeof ViewRoute
+  '/views': typeof ViewsRoute
   '/positions': typeof AuthenticatedPositionsRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -128,6 +136,7 @@ export interface FileRoutesById {
   '/more': typeof MoreRoute
   '/reports': typeof ReportsRoute
   '/view': typeof ViewRoute
+  '/views': typeof ViewsRoute
   '/_authenticated/positions': typeof AuthenticatedPositionsRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -144,6 +153,7 @@ export interface FileRouteTypes {
     | '/more'
     | '/reports'
     | '/view'
+    | '/views'
     | '/positions'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -158,6 +168,7 @@ export interface FileRouteTypes {
     | '/more'
     | '/reports'
     | '/view'
+    | '/views'
     | '/positions'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -173,6 +184,7 @@ export interface FileRouteTypes {
     | '/more'
     | '/reports'
     | '/view'
+    | '/views'
     | '/_authenticated/positions'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -189,6 +201,7 @@ export interface RootRouteChildren {
   MoreRoute: typeof MoreRoute
   ReportsRoute: typeof ReportsRoute
   ViewRoute: typeof ViewRoute
+  ViewsRoute: typeof ViewsRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
@@ -259,6 +272,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ViewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/views': {
+      id: '/views'
+      path: '/views'
+      fullPath: '/views'
+      preLoaderRoute: typeof ViewsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/positions': {
       id: '/_authenticated/positions'
       path: '/positions'
@@ -311,6 +331,7 @@ const rootRouteChildren: RootRouteChildren = {
   MoreRoute: MoreRoute,
   ReportsRoute: ReportsRoute,
   ViewRoute: ViewRoute,
+  ViewsRoute: ViewsRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,

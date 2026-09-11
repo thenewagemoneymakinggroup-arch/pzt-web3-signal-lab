@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Bookmark } from "lucide-react";
+import { Bookmark, History } from "lucide-react";
 import { toast } from "sonner";
 import { PageContainer } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
 import { SavedViewsMenu } from "@/components/views/SavedViewsMenu";
+import { ViewHistoryDialog, type HistoryEntry } from "@/components/views/ViewHistoryDialog";
 import { Panel, PlaceholderBlock, SectionHeader } from "@/components/common/panels";
 import { Label } from "@/components/ui/label";
 import {
@@ -79,7 +80,35 @@ function ReportsPage() {
   useSavedViewsSync(prefs, setPrefs, hydrated);
   const appliedView = prefs.savedViews.find((v) => v.id === prefs.activeViewId) ?? null;
   const [status, setStatus] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Reopening from history restores the whole view — filters, columns and report
+  // settings — and marks it applied everywhere it is listed.
+  const reopenFromHistory = (entry: HistoryEntry) => {
+    const view = entry.view;
+    setPrefs((prev) => {
+      const exists = prev.savedViews.some((v) => v.id === view.id);
+      return {
+        ...prev,
+        sortKey: view.sortKey,
+        sortDir: view.sortDir,
+        statusFilter: view.statusFilter,
+        search: view.search,
+        hiddenColumns: view.hiddenColumns,
+        columnOrder: view.columnOrder,
+        activeViewId: view.id,
+        lastAppliedViewName: view.name,
+        savedViews: exists
+          ? prev.savedViews.map((v) =>
+              v.id === view.id ? { ...v, ...view, lastAppliedAt: Date.now() } : v,
+            )
+          : [...prev.savedViews, { ...view, lastAppliedAt: Date.now() }],
+      };
+    });
+    setStatus(`Reopened “${view.name}” from history. Its report settings are applied again.`);
+    toast.success(`Reopened “${view.name}”`);
+  };
 
   const report: ReportSettings = appliedView?.report ?? DEFAULT_REPORT;
 
