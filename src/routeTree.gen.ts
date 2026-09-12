@@ -17,6 +17,9 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BotRouteImport } from './routes/bot'
 import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as MoreRouteImport } from './routes/more'
+import { Route as PicksRouteImport } from './routes/picks'
+import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as PztAiRouteImport } from './routes/pzt-ai'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ViewRouteImport } from './routes/view'
 import { Route as ViewsRouteImport } from './routes/views'
@@ -64,6 +67,21 @@ const MoreRoute = MoreRouteImport.update({
   path: '/more',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PicksRoute = PicksRouteImport.update({
+  id: '/picks',
+  path: '/picks',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PztAiRoute = PztAiRouteImport.update({
+  id: '/pzt-ai',
+  path: '/pzt-ai',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReportsRoute = ReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
@@ -109,6 +127,9 @@ export interface FileRoutesByFullPath {
   '/bot': typeof BotRoute
   '/discover': typeof DiscoverRoute
   '/more': typeof MoreRoute
+  '/picks': typeof PicksRoute
+  '/profile': typeof ProfileRoute
+  '/pzt-ai': typeof PztAiRoute
   '/reports': typeof ReportsRoute
   '/view': typeof ViewRoute
   '/views': typeof ViewsRoute
@@ -125,6 +146,9 @@ export interface FileRoutesByTo {
   '/bot': typeof BotRoute
   '/discover': typeof DiscoverRoute
   '/more': typeof MoreRoute
+  '/picks': typeof PicksRoute
+  '/profile': typeof ProfileRoute
+  '/pzt-ai': typeof PztAiRoute
   '/reports': typeof ReportsRoute
   '/view': typeof ViewRoute
   '/views': typeof ViewsRoute
@@ -143,6 +167,9 @@ export interface FileRoutesById {
   '/bot': typeof BotRoute
   '/discover': typeof DiscoverRoute
   '/more': typeof MoreRoute
+  '/picks': typeof PicksRoute
+  '/profile': typeof ProfileRoute
+  '/pzt-ai': typeof PztAiRoute
   '/reports': typeof ReportsRoute
   '/view': typeof ViewRoute
   '/views': typeof ViewsRoute
@@ -161,6 +188,9 @@ export interface FileRouteTypes {
     | '/bot'
     | '/discover'
     | '/more'
+    | '/picks'
+    | '/profile'
+    | '/pzt-ai'
     | '/reports'
     | '/view'
     | '/views'
@@ -177,6 +207,9 @@ export interface FileRouteTypes {
     | '/bot'
     | '/discover'
     | '/more'
+    | '/picks'
+    | '/profile'
+    | '/pzt-ai'
     | '/reports'
     | '/view'
     | '/views'
@@ -194,6 +227,9 @@ export interface FileRouteTypes {
     | '/bot'
     | '/discover'
     | '/more'
+    | '/picks'
+    | '/profile'
+    | '/pzt-ai'
     | '/reports'
     | '/view'
     | '/views'
@@ -212,6 +248,9 @@ export interface RootRouteChildren {
   BotRoute: typeof BotRoute
   DiscoverRoute: typeof DiscoverRoute
   MoreRoute: typeof MoreRoute
+  PicksRoute: typeof PicksRoute
+  ProfileRoute: typeof ProfileRoute
+  PztAiRoute: typeof PztAiRoute
   ReportsRoute: typeof ReportsRoute
   ViewRoute: typeof ViewRoute
   ViewsRoute: typeof ViewsRoute
@@ -276,6 +315,27 @@ declare module '@tanstack/react-router' {
       path: '/more'
       fullPath: '/more'
       preLoaderRoute: typeof MoreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/picks': {
+      id: '/picks'
+      path: '/picks'
+      fullPath: '/picks'
+      preLoaderRoute: typeof PicksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pzt-ai': {
+      id: '/pzt-ai'
+      path: '/pzt-ai'
+      fullPath: '/pzt-ai'
+      preLoaderRoute: typeof PztAiRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reports': {
@@ -350,6 +410,9 @@ const rootRouteChildren: RootRouteChildren = {
   BotRoute: BotRoute,
   DiscoverRoute: DiscoverRoute,
   MoreRoute: MoreRoute,
+  PicksRoute: PicksRoute,
+  ProfileRoute: ProfileRoute,
+  PztAiRoute: PztAiRoute,
   ReportsRoute: ReportsRoute,
   ViewRoute: ViewRoute,
   ViewsRoute: ViewsRoute,
