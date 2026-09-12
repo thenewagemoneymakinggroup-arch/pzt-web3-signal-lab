@@ -11,11 +11,15 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AcademyRouteImport } from './routes/academy'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BotRouteImport } from './routes/bot'
 import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as MoreRouteImport } from './routes/more'
+import { Route as PicksRouteImport } from './routes/picks'
+import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as PztAiRouteImport } from './routes/pzt-ai'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ViewRouteImport } from './routes/view'
 import { Route as ViewsRouteImport } from './routes/views'
@@ -31,6 +35,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AcademyRoute = AcademyRouteImport.update({
+  id: '/academy',
+  path: '/academy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountRoute = AccountRouteImport.update({
@@ -56,6 +65,21 @@ const DiscoverRoute = DiscoverRouteImport.update({
 const MoreRoute = MoreRouteImport.update({
   id: '/more',
   path: '/more',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PicksRoute = PicksRouteImport.update({
+  id: '/picks',
+  path: '/picks',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PztAiRoute = PztAiRouteImport.update({
+  id: '/pzt-ai',
+  path: '/pzt-ai',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReportsRoute = ReportsRouteImport.update({
@@ -97,11 +121,15 @@ const LovableEmailTransactionalPreviewRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/academy': typeof AcademyRoute
   '/account': typeof AccountRoute
   '/auth': typeof AuthRoute
   '/bot': typeof BotRoute
   '/discover': typeof DiscoverRoute
   '/more': typeof MoreRoute
+  '/picks': typeof PicksRoute
+  '/profile': typeof ProfileRoute
+  '/pzt-ai': typeof PztAiRoute
   '/reports': typeof ReportsRoute
   '/view': typeof ViewRoute
   '/views': typeof ViewsRoute
@@ -112,11 +140,15 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/academy': typeof AcademyRoute
   '/account': typeof AccountRoute
   '/auth': typeof AuthRoute
   '/bot': typeof BotRoute
   '/discover': typeof DiscoverRoute
   '/more': typeof MoreRoute
+  '/picks': typeof PicksRoute
+  '/profile': typeof ProfileRoute
+  '/pzt-ai': typeof PztAiRoute
   '/reports': typeof ReportsRoute
   '/view': typeof ViewRoute
   '/views': typeof ViewsRoute
@@ -129,11 +161,15 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/academy': typeof AcademyRoute
   '/account': typeof AccountRoute
   '/auth': typeof AuthRoute
   '/bot': typeof BotRoute
   '/discover': typeof DiscoverRoute
   '/more': typeof MoreRoute
+  '/picks': typeof PicksRoute
+  '/profile': typeof ProfileRoute
+  '/pzt-ai': typeof PztAiRoute
   '/reports': typeof ReportsRoute
   '/view': typeof ViewRoute
   '/views': typeof ViewsRoute
@@ -146,11 +182,15 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/academy'
     | '/account'
     | '/auth'
     | '/bot'
     | '/discover'
     | '/more'
+    | '/picks'
+    | '/profile'
+    | '/pzt-ai'
     | '/reports'
     | '/view'
     | '/views'
@@ -161,11 +201,15 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/academy'
     | '/account'
     | '/auth'
     | '/bot'
     | '/discover'
     | '/more'
+    | '/picks'
+    | '/profile'
+    | '/pzt-ai'
     | '/reports'
     | '/view'
     | '/views'
@@ -177,11 +221,15 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/academy'
     | '/account'
     | '/auth'
     | '/bot'
     | '/discover'
     | '/more'
+    | '/picks'
+    | '/profile'
+    | '/pzt-ai'
     | '/reports'
     | '/view'
     | '/views'
@@ -194,11 +242,15 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AcademyRoute: typeof AcademyRoute
   AccountRoute: typeof AccountRoute
   AuthRoute: typeof AuthRoute
   BotRoute: typeof BotRoute
   DiscoverRoute: typeof DiscoverRoute
   MoreRoute: typeof MoreRoute
+  PicksRoute: typeof PicksRoute
+  ProfileRoute: typeof ProfileRoute
+  PztAiRoute: typeof PztAiRoute
   ReportsRoute: typeof ReportsRoute
   ViewRoute: typeof ViewRoute
   ViewsRoute: typeof ViewsRoute
@@ -221,6 +273,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/academy': {
+      id: '/academy'
+      path: '/academy'
+      fullPath: '/academy'
+      preLoaderRoute: typeof AcademyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account': {
@@ -256,6 +315,27 @@ declare module '@tanstack/react-router' {
       path: '/more'
       fullPath: '/more'
       preLoaderRoute: typeof MoreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/picks': {
+      id: '/picks'
+      path: '/picks'
+      fullPath: '/picks'
+      preLoaderRoute: typeof PicksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pzt-ai': {
+      id: '/pzt-ai'
+      path: '/pzt-ai'
+      fullPath: '/pzt-ai'
+      preLoaderRoute: typeof PztAiRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reports': {
@@ -324,11 +404,15 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AcademyRoute: AcademyRoute,
   AccountRoute: AccountRoute,
   AuthRoute: AuthRoute,
   BotRoute: BotRoute,
   DiscoverRoute: DiscoverRoute,
   MoreRoute: MoreRoute,
+  PicksRoute: PicksRoute,
+  ProfileRoute: ProfileRoute,
+  PztAiRoute: PztAiRoute,
   ReportsRoute: ReportsRoute,
   ViewRoute: ViewRoute,
   ViewsRoute: ViewsRoute,
