@@ -28,7 +28,7 @@ type Share = { id: string; viewId: string; email: string; role: "viewer" | "edit
 
 /**
  * Invite other people to a saved view. Everyone invited sees the view in their
- * own Views switcher on Discover, Bot and Account, and can apply it there.
+ * own Views switcher on Discover, PZT AI and Profile, and can apply it there.
  */
 export function ShareViewDialog({
   view,
@@ -89,7 +89,7 @@ export function ShareViewDialog({
       });
       setEmail("");
       setError("");
-      setStatus(`${value} can now see “${view.name}” on Discover, Bot and Account.`);
+      setStatus(`${value} can now see “${view.name}” on Discover, PZT AI and Profile.`);
       toast.success(`Shared “${view.name}” with ${value}`);
       await refresh(view.id);
     } catch {
@@ -118,7 +118,7 @@ export function ShareViewDialog({
           <DialogTitle>Share “{view?.name ?? "view"}”</DialogTitle>
           <DialogDescription>
             Invite someone by email. They will see this view in their own Views switcher on
-            Discover, Bot and Account.
+            Discover, PZT AI and Profile.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">

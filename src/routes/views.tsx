@@ -93,7 +93,7 @@ function ViewsDashboardPage() {
         </h2>
         <SectionHeader
           title="Saved views"
-          description="Newest first. Invited people see the same view on Discover, Bot and Account."
+          description="Newest first. Invited people see the same view on Discover, PZT AI and Profile."
         />
         <div className="mt-4 min-w-0">
           {loading ? (

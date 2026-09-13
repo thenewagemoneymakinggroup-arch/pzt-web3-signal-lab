@@ -14,7 +14,7 @@ export const Route = createFileRoute("/view")({
       {
         name: "description",
         content:
-          "Open a saved view someone shared with you and apply it across Discover, Bot, Account, Reports and Positions.",
+          "Open a saved view someone shared with you and apply it across Discover, PZT AI, Profile, Reports and Positions.",
       },
       { property: "og:title", content: "Open a shared view — PZT Web3 Signal Lab" },
       {
@@ -111,7 +111,7 @@ function SharedViewPage() {
             />
             <p role="status" aria-live="polite" className="text-support mt-2 text-muted-foreground">
               “{applied.name}” is applied. You will see it ticked as Applied in the Views menu on
-              Discover, Bot, Account, Reports and Positions.
+              Discover, PZT AI, Profile, Reports and Positions.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <Button onClick={() => void navigate({ to: "/discover" })}>Open Discover</Button>

@@ -35,7 +35,7 @@ const timeLabel = (ms: number) =>
  * Side panel listing previously applied views so any of them can be reopened.
  * Reopening restores the exact same filters, sort order, columns and report
  * settings, and marks the view as applied (check icon and "Applied" label)
- * everywhere it is listed — Positions, Discover, Bot, Account and Reports.
+ * everywhere it is listed — Positions, Discover, PZT AI, Profile and Reports.
  */
 export function ViewHistoryDialog({
   open,
