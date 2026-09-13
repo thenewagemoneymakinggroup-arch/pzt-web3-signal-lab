@@ -3,6 +3,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { SideNav } from "@/components/layout/SideNav";
 import { BottomNav } from "@/components/layout/BottomNav";
+import { AcademyFloatingButton } from "@/components/academy/AcademyFloatingButton";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
