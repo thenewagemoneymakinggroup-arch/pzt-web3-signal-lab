@@ -38,7 +38,7 @@ export const ViewInviteEmail = ({
         </Text>
         <Text style={text}>
           Open the link below to apply it straight away. It will also appear in your Views switcher
-          on Discover, Bot and Account.
+          on Discover, PZT AI and Profile.
         </Text>
         <Button style={button} href={shareUrl}>
           Open the shared view

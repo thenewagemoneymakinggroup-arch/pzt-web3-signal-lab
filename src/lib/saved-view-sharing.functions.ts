@@ -7,7 +7,7 @@ import type { Json } from "@/integrations/supabase/types";
  * Sharing saved views with other people. A share row links one saved view to an
  * invited email address; row-level security lets the invited person read the
  * owner's view once the invitation exists, so the same layouts show up on
- * Discover, Bot and Account for everyone invited.
+ * Discover, PZT AI and Profile for everyone invited.
  */
 
 /** Invitations the signed-in user has sent, grouped per saved view. */

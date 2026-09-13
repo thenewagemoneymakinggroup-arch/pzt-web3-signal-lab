@@ -6,7 +6,7 @@ import { expectNoAxeViolations, runAxe } from "@/test/axe";
 import { SideNav } from "@/components/layout/SideNav";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { MobileNavMenu } from "@/components/layout/MobileNavMenu";
-import { NAV_ITEMS } from "@/lib/nav";
+import { BOTTOM_BAR_ITEMS, NAV_ITEMS } from "@/lib/nav";
 
 const ARIA_RULES = {
   runOnly: {
@@ -51,7 +51,7 @@ describe("BottomNav accessibility", () => {
     await renderWithRouter(<BottomNav />);
     const nav = screen.getByRole("navigation", { name: "Primary (mobile)" });
     expect(nav.querySelector("ul")).toBeInTheDocument();
-    expect(screen.getAllByRole("link")).toHaveLength(NAV_ITEMS.length);
+    expect(screen.getAllByRole("link")).toHaveLength(BOTTOM_BAR_ITEMS.length);
     expect(nav.querySelectorAll("svg:not([aria-hidden='true'])")).toHaveLength(0);
   });
 

@@ -11,7 +11,7 @@ import {
 import { SideNav } from "@/components/layout/SideNav";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { MobileNavMenu } from "@/components/layout/MobileNavMenu";
-import { NAV_ITEMS } from "@/lib/nav";
+import { BOTTOM_BAR_ITEMS, NAV_ITEMS } from "@/lib/nav";
 
 describe.each(BREAKPOINTS)("nav visual regression at $name", ({ name, width }) => {
   beforeEach(() => setViewportWidth(width));
@@ -55,10 +55,14 @@ describe.each(BREAKPOINTS)("nav visual regression at $name", ({ name, width }) =
     expect(isDesktop(width)).toBe(width >= 1024);
   });
 
-  it("lays out every nav item without truncation loss", async () => {
+  it("lays out every bottom-bar item without truncation loss", async () => {
     await renderWithRouter(<BottomNav />);
     const list = screen.getByRole("navigation", { name: "Primary (mobile)" }).querySelector("ul")!;
-    expect(list.className).toContain(`grid-cols-${NAV_ITEMS.length}`);
+    // The bottom bar holds a subset of the primary destinations, one equal column each.
+    expect(list.style.gridTemplateColumns).toBe(
+      `repeat(${BOTTOM_BAR_ITEMS.length}, minmax(0, 1fr))`,
+    );
+    expect(BOTTOM_BAR_ITEMS.length).toBeLessThanOrEqual(NAV_ITEMS.length);
     for (const link of screen.getAllByRole("link")) {
       // Long labels must clip inside the cell, never push the row wider.
       expect(link.querySelector("span")?.className).toContain("truncate");

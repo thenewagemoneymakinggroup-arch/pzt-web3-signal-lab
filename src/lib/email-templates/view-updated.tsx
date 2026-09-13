@@ -44,7 +44,7 @@ export const ViewUpdatedEmail = ({
           Open the latest version
         </Button>
         <Text style={footer}>
-          The view also refreshes on its own in your Views switcher on Discover, Bot and Account.
+          The view also refreshes on its own in your Views switcher on Discover, PZT AI and Profile.
         </Text>
       </Container>
     </Body>
