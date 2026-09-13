@@ -59,6 +59,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
       <BottomNav />
+      <AcademyFloatingButton />
       <div aria-live="polite" aria-atomic="true" role="status" className="sr-only">
         {routeAnnouncement}
       </div>
