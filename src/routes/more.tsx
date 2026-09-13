@@ -1,70 +1,76 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { BarChart3, Bookmark, GraduationCap } from "lucide-react";
 import { PageContainer } from "@/components/layout/AppShell";
-import { SavedViewsMenu } from "@/components/views/SavedViewsMenu";
 import { Panel, PlaceholderBlock, SectionHeader } from "@/components/common/panels";
-import { Link } from "@tanstack/react-router";
-import { BarChart3, Bookmark } from "lucide-react";
 
 export const Route = createFileRoute("/more")({
   head: () => ({
     meta: [
-      { title: "More — PZT Web3 Signal Lab" },
+      { title: "More — Subscription, Academy & Support" },
       {
         name: "description",
         content:
-          "Academy, referrals, subscription tiers and support structure for the PZT Web3 Signal Lab.",
+          "Subscription management, PZT AI Academy, notifications, security, reports, saved views and support for the PZT Web3 Signal Lab.",
       },
-      { property: "og:title", content: "More — PZT Web3 Signal Lab" },
+      { property: "og:title", content: "More — Subscription, Academy & Support" },
       {
         property: "og:description",
-        content: "Supporting modules for the PZT Web3 Signal Lab workspace.",
+        content: "Secondary modules and support for the PZT Web3 Signal Lab workspace.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: MorePage,
 });
 
+/**
+ * Secondary functionality only. Anything that lives in primary navigation
+ * (positions, discovery, PZT AI, picks, profile) is deliberately not repeated
+ * here.
+ */
 const MODULES: [string, string][] = [
-  ["Academy", "Structured Web3 and markets knowledge system."],
-  ["Referrals", "Programme structure only; no payouts exist."],
-  ["Subscription tiers", "Entitlement structure only; no billing enabled."],
-  ["AI co-pilot", "Research assistant surface, not connected."],
-  ["Multi-chain infrastructure", "Network coverage overview."],
-  ["Support & legal", "Documentation, policies and contact."],
+  ["Subscription management", "Tier, renewal, upgrade and cancellation, read from the backend."],
+  ["Subscription tiers", "MVP tiers and their capacity limits."],
+  ["Telegram", "Optional alert channel."],
+  ["Notifications", "Delivery channels, history and preferences."],
+  ["Security & 2FA", "Password, two-factor and device review."],
+  ["Support, FAQ & documentation", "Guides, policies and contact."],
+  ["Global Pool information", "Programme architecture; no payouts exist yet."],
 ];
+
+const LINKS = [
+  { to: "/academy", label: "PZT AI Academy", icon: GraduationCap },
+  { to: "/reports", label: "Open reports", icon: BarChart3 },
+  { to: "/views", label: "Views dashboard", icon: Bookmark },
+] as const;
 
 function MorePage() {
   return (
     <PageContainer
       eyebrow="More"
-      title="Workspace modules"
-      description="Placeholders for modules scheduled in later, explicitly authorised phases."
+      title="Secondary modules"
+      description="Subscription, education, notifications, security and support. Modules marked as not available are structural until the relevant services are connected."
     >
-      <div className="mb-4 flex flex-wrap justify-end gap-2">
-        <SavedViewsMenu surface="More" />
-      </div>
-      <Panel as="section" className="mb-4 min-w-0">
+      <Panel as="section" className="min-w-0">
         <SectionHeader
-          title="Reports"
-          description="Performance reporting whose filters and charts are saved into your applied view."
+          title="Quick links"
+          description="Academy is also reachable from the floating Academy button on every screen."
         />
         <div className="mt-4 flex flex-wrap gap-2">
-          <Link
-            to="/reports"
-            className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border px-4 font-medium focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
-          >
-            <BarChart3 aria-hidden className="size-4" />
-            Open reports
-          </Link>
-          <Link
-            to="/views"
-            className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border px-4 font-medium focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
-          >
-            <Bookmark aria-hidden className="size-4" />
-            Views dashboard
-          </Link>
+          {LINKS.map(({ to, label, icon: Icon }) => (
+            <Link
+              key={to}
+              to={to}
+              className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border px-4 font-medium focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
+            >
+              <Icon aria-hidden className="size-4" />
+              {label}
+            </Link>
+          ))}
         </div>
       </Panel>
+
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {MODULES.map(([title, note]) => (
           <Panel key={title} as="article" className="min-w-0">
