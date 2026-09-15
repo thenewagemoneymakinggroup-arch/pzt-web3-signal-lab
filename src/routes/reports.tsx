@@ -9,7 +9,6 @@ import { ViewHistoryDialog, type HistoryEntry } from "@/components/views/ViewHis
 import { Panel, PlaceholderBlock, SectionHeader } from "@/components/common/panels";
 import { Label } from "@/components/ui/label";
 import {
-  DEFAULT_DEFI,
   Select,
   SelectContent,
   SelectItem,
@@ -17,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  DEFAULT_DEFI,
   DEFAULT_REPORT,
   usePositionsViewPrefs,
   type ReportChart,
