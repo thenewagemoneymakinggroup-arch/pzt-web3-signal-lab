@@ -30,6 +30,7 @@ export function AcademyFloatingButton() {
   const [dragging, setDragging] = useState(false);
   const [hint, setHint] = useState("");
   const offset = useRef<Point>({ x: 0, y: 0 });
+  const { percent, completedCount, lessonCount } = useAcademyProgress();
 
   // Read the saved position after hydration so server and client markup match.
   useEffect(() => {
