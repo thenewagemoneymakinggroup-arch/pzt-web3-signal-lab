@@ -112,6 +112,7 @@ export function AcademyFloatingButton() {
 
   if (!position) return null;
 
+
   return (
     <div
       className="fixed z-30 flex flex-col items-center gap-1"

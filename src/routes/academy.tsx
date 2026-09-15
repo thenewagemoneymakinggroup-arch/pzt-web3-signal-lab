@@ -1,22 +1,27 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { PageContainer } from "@/components/layout/AppShell";
 import { EmptyState, Panel, PlaceholderBlock, SectionHeader } from "@/components/common/panels";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { LessonCard } from "@/components/academy/LessonCard";
+import { CURRICULUM, findLesson } from "@/lib/academy/curriculum";
+import { useAcademyProgress } from "@/lib/academy-progress";
 
 export const Route = createFileRoute("/academy")({
   head: () => ({
     meta: [
-      { title: "PZT AI Academy — Web3, DeFi & Risk Education" },
+      { title: "PZT AI Academy — Web3, DeFi & Risk Lessons" },
       {
         name: "description",
         content:
-          "Structured crypto, forex, DeFi, LP and risk-management education with an AI mentor and a personal knowledge vault.",
+          "Read lessons on crypto, DeFi, liquidity provision and risk, take the assessment for each one, and track your progress on your account.",
       },
-      { property: "og:title", content: "PZT AI Academy — Web3, DeFi & Risk Education" },
+      { property: "og:title", content: "PZT AI Academy — Web3, DeFi & Risk Lessons" },
       {
         property: "og:description",
         content:
-          "Courses, lessons, assessments, certificates and contextual AI explanations for Web3 markets.",
+          "Lessons with assessments and recorded progress across crypto foundations, DeFi mechanics, risk management and reading AI analysis.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -25,101 +30,139 @@ export const Route = createFileRoute("/academy")({
   component: AcademyPage,
 });
 
-const SUBJECTS = [
-  ["Crypto fundamentals", "beginner"],
-  ["Forex and macro context", "beginner"],
-  ["DeFi and DEX mechanics", "intermediate"],
-  ["Liquidity provision: AMM, CLMM, DLMM", "intermediate"],
-  ["Impermanent loss and range strategy", "advanced"],
-  ["Risk management", "intermediate"],
-  ["Wallet security", "beginner"],
-  ["Reading AI analysis critically", "advanced"],
-] as const;
-
 function AcademyPage() {
+  const { records, percent, completedCount, lessonCount, loading, error, save, reset } =
+    useAcademyProgress();
+
+  const onResult = (lessonId: string, score: number, total: number, passed: boolean) => {
+    void save(lessonId, score, total, passed).then((ok) => {
+      const lesson = findLesson(lessonId);
+      if (!ok || !lesson) return;
+      if (passed) toast.success(`“${lesson.title}” passed — ${score} of ${total} correct`);
+      else toast.message(`${score} of ${total} correct — result saved, you can retake it`);
+    });
+  };
+
   return (
     <PageContainer
       eyebrow="PZT AI Academy"
       title="Learn the markets you operate in"
-      description="Education is governed: every lesson has a source, curriculum, version and review date. The AI mentor teaches from approved material and never invents authoritative financial guidance."
-      actions={<Badge variant="outline" className="border-gold/40 text-gold">Curriculum in preparation</Badge>}
+      description="Every lesson is versioned with the app and carries its level, reading time and assessment. Nothing here is financial advice and no outcome is guaranteed."
+      actions={
+        <Badge variant="outline" className="border-gold/40 text-gold">
+          {lessonCount} lessons
+        </Badge>
+      }
     >
       <section aria-labelledby="progress" className="min-w-0">
         <SectionHeader
           id="progress"
-          title="Your learning dashboard"
-          description="Progress, achievements, badges and certificate status appear here once lessons are published."
+          title="Your progress"
+          description="Progress is recorded from your own assessment results, never estimated."
+          action={
+            completedCount > 0 ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  void reset().then((ok) => {
+                    if (ok) toast.success("Academy progress cleared");
+                  });
+                }}
+              >
+                Reset progress
+              </Button>
+            ) : null
+          }
         />
         <Panel as="div" className="mt-4">
-          <EmptyState
-            title="No learning activity yet"
-            description="Course progress is recorded against your account, never estimated or simulated."
-          />
+          {loading ? (
+            <p className="text-support text-muted-foreground">Loading your progress…</p>
+          ) : error ? (
+            <p role="alert" className="text-support text-destructive">
+              {error}
+            </p>
+          ) : completedCount === 0 ? (
+            <EmptyState
+              title="No lessons passed yet"
+              description="Open any lesson below, read it, then pass its assessment to record progress on your account."
+            />
+          ) : null}
+          <div className="mt-2 grid gap-2">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-figure">{percent}%</p>
+              <p className="text-support text-muted-foreground">
+                {completedCount} of {lessonCount} lessons passed
+              </p>
+            </div>
+            <div
+              role="progressbar"
+              aria-valuenow={percent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Academy completion"
+              className="h-2 w-full overflow-hidden rounded-full bg-elevated"
+            >
+              <div
+                className="h-full rounded-full bg-gold transition-[width] motion-reduce:transition-none"
+                style={{ width: `${percent}%` }}
+              />
+            </div>
+          </div>
         </Panel>
       </section>
 
-      <section aria-labelledby="subjects" className="min-w-0">
-        <SectionHeader
-          id="subjects"
-          title="Subjects"
-          description="Each subject carries beginner, intermediate and advanced levels with examples, quizzes and risk warnings."
-        />
-        <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {SUBJECTS.map(([title, level]) => (
-            <li key={title}>
-              <Panel as="article" className="flex h-full min-w-0 flex-col gap-2">
-                <p className="text-card-title">{title}</p>
-                <p className="text-support text-muted-foreground capitalize">{level} level</p>
-              </Panel>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {CURRICULUM.map((module) => (
+        <section key={module.id} aria-labelledby={`module-${module.id}`} className="min-w-0">
+          <SectionHeader
+            id={`module-${module.id}`}
+            title={module.title}
+            description={module.description}
+          />
+          <div className="mt-4 grid gap-3">
+            {module.lessons.map((lesson) => (
+              <LessonCard
+                key={lesson.id}
+                lesson={lesson}
+                record={records[lesson.id]}
+                onResult={(score, total, passed) => onResult(lesson.id, score, total, passed)}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
 
       <div className="grid min-w-0 grid-cols-1 gap-[var(--space-section)] lg:grid-cols-2">
         <section aria-labelledby="mentor" className="min-w-0">
           <SectionHeader
             id="mentor"
             title="AI Mentor"
-            description="Explains APR, APY, impermanent loss, concentrated liquidity, ranges, fees, volatility, smart-contract risk and exit conditions in context."
+            description="Will explain APR, APY, impermanent loss, ranges, fees, volatility and exit conditions in the context of what you are looking at."
           />
           <Panel as="div" className="mt-4">
             <PlaceholderBlock
               title="Mentor not connected"
-              note="Explanations are generated only once the governed knowledge base and AI service are connected."
+              note="Contextual explanations arrive once the governed knowledge base and AI service are connected."
               height="lg"
             />
           </Panel>
         </section>
 
-        <section aria-labelledby="vault" className="min-w-0">
+        <section aria-labelledby="certificates" className="min-w-0">
           <SectionHeader
-            id="vault"
-            title="My Knowledge Vault"
-            description="Save AI explanations, lessons, research and risk insights for later study."
+            id="certificates"
+            title="Certificates"
+            description="Certificates carry a unique ID, holder, level, issue date and verification reference. Certification is not a licence or authorisation to trade."
           />
           <Panel as="div" className="mt-4">
-            <EmptyState
-              title="Your vault is empty"
-              description="Saved explanations from positions, Discover and the signal terminal collect here."
+            <PlaceholderBlock
+              title="Certificate issuance pending"
+              note="Certificates are issued and verified by the backend only, against recorded assessment results and payment."
+              height="lg"
             />
           </Panel>
         </section>
       </div>
-
-      <section aria-labelledby="certificates" className="min-w-0">
-        <SectionHeader
-          id="certificates"
-          title="Certificates"
-          description="Each certificate carries a unique ID, holder, level, issue date and a public verification reference. Certification is not a licence or legal authorisation to trade."
-        />
-        <Panel as="div" className="mt-4">
-          <PlaceholderBlock
-            title="Certificate issuance pending"
-            note="Certificates are issued and verified by the backend only, against recorded assessment results and payment."
-          />
-        </Panel>
-      </section>
     </PageContainer>
   );
 }
