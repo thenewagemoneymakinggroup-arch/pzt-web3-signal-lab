@@ -6,9 +6,7 @@ import {
   validateViewName,
 } from "@/lib/positions-views-helpers";
 import { buildViewsFile, parseViewsFileStrict } from "@/lib/positions-views-io";
-import { DEFAULT_REPORT, type SavedView
-  DEFAULT_DEFI,
-} from "@/lib/positions-view-prefs";
+import { DEFAULT_DEFI, DEFAULT_REPORT, type SavedView } from "@/lib/positions-view-prefs";
 
 const view = (id: string, name: string): SavedView => ({
   id,

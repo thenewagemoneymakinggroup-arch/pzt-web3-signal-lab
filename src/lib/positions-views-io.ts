@@ -1,8 +1,6 @@
 import { z } from "zod";
 import { COLUMN_IDS, orderColumns, type ColumnId } from "@/lib/positions-columns";
-import { parseReportSettings, type SavedView
-  parseDefiSettings,
-} from "@/lib/positions-view-prefs";
+import { parseDefiSettings, parseReportSettings, type SavedView } from "@/lib/positions-view-prefs";
 
 export const VIEWS_FILE_KIND = "pzt.positions.views";
 /** Current export schema version. Bumped whenever the saved-view shape changes. */
