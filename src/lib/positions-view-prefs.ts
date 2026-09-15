@@ -131,6 +131,8 @@ export type SavedView = {
   lastAppliedAt: number | null;
   /** Report page settings (timeframe, chart type, metric) captured by this view. */
   report: ReportSettings;
+  /** Discover → DeFi settings (network, pool type, sort, timeframe, search) captured by this view. */
+  defi: DefiSettings;
 };
 
 export type PositionsViewPrefs = {
