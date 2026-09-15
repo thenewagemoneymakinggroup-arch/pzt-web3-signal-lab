@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { COLUMN_IDS, orderColumns, type ColumnId } from "@/lib/positions-columns";
-import { parseReportSettings, type SavedView } from "@/lib/positions-view-prefs";
+import { parseReportSettings, type SavedView
+  parseDefiSettings,
+} from "@/lib/positions-view-prefs";
 
 export const VIEWS_FILE_KIND = "pzt.positions.views";
 /** Current export schema version. Bumped whenever the saved-view shape changes. */
@@ -240,6 +242,7 @@ export function parseViewsFileStrict(text: string): ImportResult {
       ...parsed.data,
       description: parsed.data.description ?? "",
       report: parseReportSettings(parsed.data.report),
+      defi: parseDefiSettings((parsed.data as { defi?: unknown }).defi),
       hiddenColumns: parsed.data.hiddenColumns,
       columnOrder: orderColumns(parsed.data.columnOrder),
       pinned: parsed.data.pinned === true,

@@ -222,6 +222,7 @@ export function parseSavedViews(value: unknown): SavedView[] {
           ? (item["lastAppliedAt"] as number)
           : null,
       report: parseReportSettings(item["report"]),
+      defi: parseDefiSettings(item["defi"]),
     }));
 
 }
