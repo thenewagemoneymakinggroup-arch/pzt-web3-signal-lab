@@ -51,6 +51,68 @@ export function parseReportSettings(value: unknown): ReportSettings {
   };
 }
 
+export type DefiNetwork =
+  | "all"
+  | "Solana"
+  | "BNB Smart Chain"
+  | "Base"
+  | "Arbitrum"
+  | "Sui"
+  | "Polygon";
+export type DefiPoolType = "all" | "AMM" | "CLMM" | "DLMM" | "Stablecoin";
+export type DefiSort = "liquidity" | "volume" | "fees" | "age";
+export type DefiTimeframe = "24h" | "7d" | "30d";
+
+/** Discover → DeFi settings captured inside a saved view. */
+export type DefiSettings = {
+  network: DefiNetwork;
+  poolType: DefiPoolType;
+  sort: DefiSort;
+  timeframe: DefiTimeframe;
+  search: string;
+};
+
+export const DEFAULT_DEFI: DefiSettings = {
+  network: "all",
+  poolType: "all",
+  sort: "liquidity",
+  timeframe: "7d",
+  search: "",
+};
+
+const DEFI_NETWORKS: DefiNetwork[] = [
+  "all",
+  "Solana",
+  "BNB Smart Chain",
+  "Base",
+  "Arbitrum",
+  "Sui",
+  "Polygon",
+];
+const DEFI_POOL_TYPES: DefiPoolType[] = ["all", "AMM", "CLMM", "DLMM", "Stablecoin"];
+const DEFI_SORTS: DefiSort[] = ["liquidity", "volume", "fees", "age"];
+const DEFI_TIMEFRAMES: DefiTimeframe[] = ["24h", "7d", "30d"];
+
+/** Reads DeFi settings out of unknown stored data, falling back to defaults. */
+export function parseDefiSettings(value: unknown): DefiSettings {
+  const raw = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
+  return {
+    network: DEFI_NETWORKS.includes(raw["network"] as DefiNetwork)
+      ? (raw["network"] as DefiNetwork)
+      : DEFAULT_DEFI.network,
+    poolType: DEFI_POOL_TYPES.includes(raw["poolType"] as DefiPoolType)
+      ? (raw["poolType"] as DefiPoolType)
+      : DEFAULT_DEFI.poolType,
+    sort: DEFI_SORTS.includes(raw["sort"] as DefiSort)
+      ? (raw["sort"] as DefiSort)
+      : DEFAULT_DEFI.sort,
+    timeframe: DEFI_TIMEFRAMES.includes(raw["timeframe"] as DefiTimeframe)
+      ? (raw["timeframe"] as DefiTimeframe)
+      : DEFAULT_DEFI.timeframe,
+    search: typeof raw["search"] === "string" ? (raw["search"] as string).slice(0, 120) : "",
+  };
+}
+
 /** A named snapshot of filters, sort order, and visible columns. */
 export type SavedView = {
   id: string;
