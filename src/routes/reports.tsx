@@ -9,6 +9,7 @@ import { ViewHistoryDialog, type HistoryEntry } from "@/components/views/ViewHis
 import { Panel, PlaceholderBlock, SectionHeader } from "@/components/common/panels";
 import { Label } from "@/components/ui/label";
 import {
+  DEFAULT_DEFI,
   Select,
   SelectContent,
   SelectItem,
@@ -154,6 +155,7 @@ function ReportsPage() {
       pinned: false,
       lastAppliedAt: Date.now(),
       report,
+      defi: appliedView?.defi ?? DEFAULT_DEFI,
     };
     setPrefs((prev) => ({
       ...prev,

@@ -36,6 +36,7 @@ export function encodeSharedView(view: SavedView): string {
       columnOrder: view.columnOrder,
       pinned: view.pinned,
       report: view.report,
+      defi: view.defi,
     }),
   );
 }
