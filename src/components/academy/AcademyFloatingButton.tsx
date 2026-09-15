@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { GraduationCap, Move } from "lucide-react";
+import { useAcademyProgress } from "@/lib/academy-progress";
 
 type Point = { x: number; y: number };
 
