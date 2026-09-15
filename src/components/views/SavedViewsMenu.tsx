@@ -115,6 +115,7 @@ export function SavedViewsMenu({ surface }: { surface: string }) {
             hiddenColumns: view.hiddenColumns,
             columnOrder: view.columnOrder,
             report: view.report,
+            defi: view.defi,
           },
         },
       }).catch(() => {
@@ -158,7 +159,8 @@ export function SavedViewsMenu({ surface }: { surface: string }) {
       before.search !== next.search ||
       before.hiddenColumns.join() !== next.hiddenColumns.join() ||
       before.columnOrder.join() !== next.columnOrder.join() ||
-      JSON.stringify(before.report) !== JSON.stringify(next.report);
+      JSON.stringify(before.report) !== JSON.stringify(next.report) ||
+      JSON.stringify(before.defi) !== JSON.stringify(next.defi);
     const descriptionChanged = (before?.description ?? "") !== next.description;
     if (!filtersChanged && !descriptionChanged) return;
     const summary =

@@ -46,19 +46,24 @@ export const listViewsOverview = createServerFn({ method: "GET" })
         .order("created_at", { ascending: false }),
       context.supabase
         .from("saved_view_shares")
-        .select("view_id, shared_with_email, role, accepted_at")
+        .select("id, view_id, shared_with_email, role, accepted_at, created_at")
         .eq("owner_id", context.userId),
     ]);
     if (views.error) throw new Error(views.error.message);
     if (shares.error) throw new Error(shares.error.message);
 
-    const byView = new Map<string, { email: string; role: string; accepted: boolean }[]>();
+    const byView = new Map<
+      string,
+      { id: string; email: string; role: string; accepted: boolean; invitedAt: number }[]
+    >();
     for (const row of shares.data ?? []) {
       const list = byView.get(row.view_id) ?? [];
       list.push({
+        id: row.id,
         email: row.shared_with_email,
         role: row.role,
         accepted: row.accepted_at !== null,
+        invitedAt: Date.parse(row.created_at),
       });
       byView.set(row.view_id, list);
     }

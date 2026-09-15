@@ -44,7 +44,7 @@ import {
   type HistoryEntry,
 } from "@/components/views/ViewHistoryDialog";
 import { recordViewApplied } from "@/lib/saved-view-history.functions";
-import { DEFAULT_REPORT } from "@/lib/positions-view-prefs";
+import { DEFAULT_DEFI, DEFAULT_REPORT } from "@/lib/positions-view-prefs";
 import { PageContainer } from "@/components/layout/AppShell";
 import {
   EmptyState,
@@ -743,6 +743,7 @@ function PositionsPage() {
       name,
       description: "",
       report: prefs.savedViews.find((v) => v.id === prefs.activeViewId)?.report ?? DEFAULT_REPORT,
+      defi: prefs.savedViews.find((v) => v.id === prefs.activeViewId)?.defi ?? DEFAULT_DEFI,
       ...snapshotOfCurrent(),
       pinned: false,
       lastAppliedAt: null,

@@ -6,13 +6,14 @@ import {
   validateViewName,
 } from "@/lib/positions-views-helpers";
 import { buildViewsFile, parseViewsFileStrict } from "@/lib/positions-views-io";
-import { DEFAULT_REPORT, type SavedView } from "@/lib/positions-view-prefs";
+import { DEFAULT_DEFI, DEFAULT_REPORT, type SavedView } from "@/lib/positions-view-prefs";
 
 const view = (id: string, name: string): SavedView => ({
   id,
   name,
   description: "",
   report: DEFAULT_REPORT,
+  defi: DEFAULT_DEFI,
   sortKey: "created_at",
   sortDir: "desc",
   statusFilter: "all",

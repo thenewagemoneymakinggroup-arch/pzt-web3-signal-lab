@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  DEFAULT_DEFI,
   DEFAULT_REPORT,
   usePositionsViewPrefs,
   type ReportChart,
@@ -154,6 +155,7 @@ function ReportsPage() {
       pinned: false,
       lastAppliedAt: Date.now(),
       report,
+      defi: appliedView?.defi ?? DEFAULT_DEFI,
     };
     setPrefs((prev) => ({
       ...prev,

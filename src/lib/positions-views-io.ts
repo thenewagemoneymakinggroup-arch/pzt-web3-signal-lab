@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { COLUMN_IDS, orderColumns, type ColumnId } from "@/lib/positions-columns";
-import { parseReportSettings, type SavedView } from "@/lib/positions-view-prefs";
+import { parseDefiSettings, parseReportSettings, type SavedView } from "@/lib/positions-view-prefs";
 
 export const VIEWS_FILE_KIND = "pzt.positions.views";
 /** Current export schema version. Bumped whenever the saved-view shape changes. */
@@ -53,6 +53,7 @@ const savedViewSchema = z.object({
   name: z.string().trim().min(1, "name cannot be empty").max(60, "name is longer than 60 characters"),
   description: z.string().max(240, "description is longer than 240 characters").optional(),
   report: z.unknown().optional(),
+  defi: z.unknown().optional(),
   sortKey: z.enum(["status", "market", "size", "created_at", "pnl"]),
   sortDir: z.enum(["asc", "desc"]),
   statusFilter: z.enum(["all", "open", "closed"]),
@@ -133,6 +134,7 @@ function migrateLegacyEntry(entry: unknown): unknown {
     name: raw["name"],
     description: typeof raw["description"] === "string" ? raw["description"] : "",
     report: parseReportSettings(raw["report"]),
+    defi: parseDefiSettings(raw["defi"]),
     sortKey: raw["sortKey"] ?? "created_at",
     sortDir: raw["sortDir"] ?? "desc",
     statusFilter: raw["statusFilter"] ?? raw["filter"] ?? "all",
@@ -240,6 +242,7 @@ export function parseViewsFileStrict(text: string): ImportResult {
       ...parsed.data,
       description: parsed.data.description ?? "",
       report: parseReportSettings(parsed.data.report),
+      defi: parseDefiSettings((parsed.data as { defi?: unknown }).defi),
       hiddenColumns: parsed.data.hiddenColumns,
       columnOrder: orderColumns(parsed.data.columnOrder),
       pinned: parsed.data.pinned === true,

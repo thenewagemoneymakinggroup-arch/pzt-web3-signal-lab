@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { GraduationCap, Move } from "lucide-react";
+import { useAcademyProgress } from "@/lib/academy-progress";
 
 type Point = { x: number; y: number };
 
@@ -29,6 +30,7 @@ export function AcademyFloatingButton() {
   const [dragging, setDragging] = useState(false);
   const [hint, setHint] = useState("");
   const offset = useRef<Point>({ x: 0, y: 0 });
+  const { percent, completedCount, lessonCount } = useAcademyProgress();
 
   // Read the saved position after hydration so server and client markup match.
   useEffect(() => {
@@ -112,6 +114,7 @@ export function AcademyFloatingButton() {
 
   if (!position) return null;
 
+
   return (
     <div
       className="fixed z-30 flex flex-col items-center gap-1"
@@ -119,11 +122,24 @@ export function AcademyFloatingButton() {
     >
       <Link
         to="/academy"
-        aria-label="Open PZT AI Academy"
-        className="grid size-14 place-items-center rounded-full border border-gold/50 bg-navy text-gold shadow-[0_0_0_1px_rgba(212,175,55,0.15),0_10px_30px_-10px_rgba(212,175,55,0.55)] transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold motion-reduce:transition-none motion-reduce:hover:scale-100"
+        aria-label={`Open PZT AI Academy — ${completedCount} of ${lessonCount} lessons passed`}
+        className="relative grid size-14 place-items-center rounded-full border border-gold/50 bg-navy text-gold shadow-[0_0_0_1px_rgba(212,175,55,0.15),0_10px_30px_-10px_rgba(212,175,55,0.55)] transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold motion-reduce:transition-none motion-reduce:hover:scale-100"
+        style={{
+          backgroundImage: `conic-gradient(rgba(212,175,55,0.55) ${percent * 3.6}deg, transparent 0deg)`,
+        }}
       >
-        <GraduationCap aria-hidden className="size-6" />
+        <span className="grid size-11 place-items-center rounded-full bg-navy">
+          <GraduationCap aria-hidden className="size-6" />
+        </span>
         <span className="sr-only">PZT AI Academy</span>
+        {percent > 0 ? (
+          <span
+            aria-hidden
+            className="absolute -bottom-1 rounded-full border border-gold/50 bg-navy px-1.5 text-[10px] leading-4 text-gold"
+          >
+            {percent}%
+          </span>
+        ) : null}
       </Link>
       <button
         type="button"
