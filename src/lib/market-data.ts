@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { DefiSettings } from "@/lib/positions-view-prefs";
 
 /**
