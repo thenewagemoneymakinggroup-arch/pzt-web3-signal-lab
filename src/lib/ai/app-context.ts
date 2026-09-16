@@ -90,7 +90,7 @@ export function useAiAppContext() {
             .slice(0, 20)
             .map(
               (r) =>
-                `- ${r.symbol} on ${r.protocol} (${r.chain}): liquidity ${r.liquidity ?? "not published"}, volume ${r.volume ?? "not published"}, fees ${r.fees ?? "not published"}, APY ${r.apy ?? "not published"}, recorded history ${r.age ?? "not published"}, participants not published by the source${r.stablecoin ? ", stablecoin pool" : ""}`,
+                `- ${r.symbol} on ${r.protocol} (${r.chain}): liquidity ${r.liquidity ?? "not published"}, volume ${r.volume ?? "not published"}, fees ${r.fees ?? "not published"}, APY ${r.apy ?? "not published"}, age ${r.age ?? "not published"}, ${r.feesLabel ? `${r.feesLabel.toLowerCase()} ${r.fees ?? "not published"}, ` : ""}participants ${r.participants ?? "not published by the source"}${r.stablecoin ? ", stablecoin pool" : ""}`,
             ),
         ].join("\n"),
   ].join("\n\n");
