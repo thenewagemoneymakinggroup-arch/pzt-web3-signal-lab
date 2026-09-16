@@ -1,0 +1,1 @@
+GRANT EXECUTE ON FUNCTION public.academy_leaderboard() TO service_role;

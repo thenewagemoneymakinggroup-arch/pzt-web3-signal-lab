@@ -15,6 +15,13 @@
       "when": 1789600219076,
       "tag": "0001_create_academy_invites_and_leaderboard",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1789600363579,
+      "tag": "0002_grant_academy_leaderboard_service_role",
+      "breakpoints": true
     }
   ]
 }
