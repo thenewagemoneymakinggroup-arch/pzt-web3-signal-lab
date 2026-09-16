@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { listPositions, type PositionRow } from "@/lib/positions.functions";
 import { DEFAULT_DEFI, usePositionsViewPrefs } from "@/lib/positions-view-prefs";
-import { getPoolSnapshot, getPriceSeries } from "@/lib/market-data";
+import { useDefiMarketFeed, type PriceSeries } from "@/lib/market-data";
 import { hasSession } from "@/lib/session";
 
 /**
@@ -23,6 +23,25 @@ function describePositions(rows: PositionRow[]) {
   return [
     `Positions ledger: ${rows.length} recorded, ${open} open. All values are the user's own manual entries, not a live feed.`,
     ...lines,
+  ].join("\n");
+}
+
+function describeSeries(label: string, series: PriceSeries) {
+  if (series.status !== "ready" || series.points.length === 0) {
+    return `${label}: ${series.status} — ${series.message} Do not state a value for it.`;
+  }
+  const points = series.points;
+  const first = points[0]!;
+  const last = points[points.length - 1]!;
+  const change = first.value ? ((last.value - first.value) / first.value) * 100 : 0;
+  const recent = points
+    .slice(-8)
+    .map((p) => `${new Date(p.t).toISOString().slice(0, 16).replace("T", " ")} = ${p.value}`)
+    .join("; ");
+  return [
+    `${label}: live from ${series.source}. Latest ${last.value} at ${new Date(last.t).toISOString()}, change over the window ${change.toFixed(2)}%.`,
+    `Recent readings: ${recent}.`,
+    "Use these figures verbatim; never extrapolate or predict beyond them.",
   ].join("\n");
 }
 
@@ -48,15 +67,21 @@ export function useAiAppContext() {
 
   const activeView = prefs.savedViews.find((v) => v.id === prefs.activeViewId);
   const defi = activeView?.defi ?? DEFAULT_DEFI;
-  const series = getPriceSeries(defi);
-  const pool = getPoolSnapshot(defi);
+  const feed = useDefiMarketFeed(defi);
+  const series = feed.price;
+  const liquidity = feed.liquidity;
+  const pool = feed.pool;
 
   const context = [
     positions ? describePositions(positions) : "Positions ledger: not loaded for this request.",
     `Positions view: status filter ${prefs.statusFilter}, search "${prefs.search || "none"}", sorted by ${prefs.sortKey} ${prefs.sortDir}.`,
     `Discover / DeFi selection: network ${defi.network}, pool type ${defi.poolType}, ordered by ${defi.sort}, timeframe ${defi.timeframe}, pool search "${defi.search || "none"}".`,
-    `Market data feed: ${series.status} — ${series.message}`,
-    `Pool data feed: ${pool.status} — ${pool.message}`,
+    describeSeries("Native-token price", series),
+    describeSeries("Chain liquidity (TVL)", liquidity),
+    [
+      `Market figures (${pool.status}) — ${pool.message}`,
+      ...pool.metrics.map((m) => `- ${m.label}: ${m.value ?? "not available from a connected source"}`),
+    ].join("\n"),
   ].join("\n\n");
 
   return context;
