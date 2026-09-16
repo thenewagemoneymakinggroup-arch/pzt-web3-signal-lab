@@ -36,6 +36,13 @@
       "when": 1789600386075,
       "tag": "0004_revoke_academy_leaderboard_anon",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1789600626216,
+      "tag": "0005_create_ai_chat_messages",
+      "breakpoints": true
     }
   ]
 }
