@@ -82,6 +82,17 @@ export function useAiAppContext() {
       `Market figures (${pool.status}) — ${pool.message}`,
       ...pool.metrics.map((m) => `- ${m.label}: ${m.value ?? "not available from a connected source"}`),
     ].join("\n"),
+    pool.rows.length === 0
+      ? "Live pools: none returned for this selection."
+      : [
+          `Live pools for this selection (from ${pool.source}, use verbatim, never invent a missing figure):`,
+          ...pool.rows
+            .slice(0, 20)
+            .map(
+              (r) =>
+                `- ${r.symbol} on ${r.protocol} (${r.chain}): liquidity ${r.liquidity ?? "not published"}, volume ${r.volume ?? "not published"}, fees ${r.fees ?? "not published"}, APY ${r.apy ?? "not published"}, recorded history ${r.age ?? "not published"}, participants not published by the source${r.stablecoin ? ", stablecoin pool" : ""}`,
+            ),
+        ].join("\n"),
   ].join("\n\n");
 
   return context;
