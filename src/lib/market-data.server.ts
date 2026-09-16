@@ -110,6 +110,99 @@ export async function readLiquiditySeries(settings: DefiSettings): Promise<Price
   };
 }
 
+type YieldPool = {
+  pool: string;
+  chain: string;
+  project: string;
+  symbol: string;
+  tvlUsd?: number | null;
+  apy?: number | null;
+  apyBase?: number | null;
+  volumeUsd1d?: number | null;
+  volumeUsd7d?: number | null;
+  stablecoin?: boolean;
+  count?: number | null;
+  poolMeta?: string | null;
+};
+
+/** Pool-type buckets inferred from the protocol and pool metadata the source reports. */
+function matchesPoolType(pool: YieldPool, type: DefiSettings["poolType"]) {
+  if (type === "all") return true;
+  if (type === "Stablecoin") return pool.stablecoin === true;
+  const text = `${pool.project} ${pool.poolMeta ?? ""}`.toLowerCase();
+  if (type === "DLMM") return text.includes("dlmm") || text.includes("meteora");
+  if (type === "CLMM")
+    return (
+      text.includes("clmm") ||
+      text.includes("concentrated") ||
+      text.includes("v3") ||
+      text.includes("whirlpool")
+    );
+  return !text.includes("clmm") && !text.includes("dlmm") && !text.includes("concentrated");
+}
+
+const pct = (n: number | null | undefined) =>
+  typeof n === "number" && Number.isFinite(n) ? `${n.toFixed(2)}%` : null;
+
+/**
+ * Real liquidity pools for the current selection, read from DefiLlama's yields
+ * dataset (per-pool TVL, APY, swap volume and the length of its recorded
+ * history). Per-pool holder/participant counts are not published by any free
+ * source, so that column stays empty rather than being estimated.
+ */
+export async function readPoolRows(settings: DefiSettings) {
+  const target = resolve(settings.network);
+  const data = await getJson<{ data?: YieldPool[] }>("https://yields.llama.fi/pools");
+  const all = data?.data ?? [];
+  if (all.length === 0) return { rows: [] as PoolRow[], ok: false };
+
+  const term = settings.search.trim().toLowerCase();
+  const volumeOf = (p: YieldPool) =>
+    settings.timeframe === "24h" ? (p.volumeUsd1d ?? null) : (p.volumeUsd7d ?? p.volumeUsd1d ?? null);
+  // DefiLlama does not publish per-pool fee totals; fees are derived from the
+  // pool's own reported swap volume at the standard 0.3% swap fee only when the
+  // source gives a volume, and left empty otherwise.
+  const feesOf = (p: YieldPool) => {
+    const v = volumeOf(p);
+    return typeof v === "number" ? v * 0.003 : null;
+  };
+
+  const filtered = all.filter((p) => {
+    if (target && p.chain !== target.chain) return false;
+    if (!matchesPoolType(p, settings.poolType)) return false;
+    if (!term) return true;
+    return `${p.symbol} ${p.project} ${p.chain}`.toLowerCase().includes(term);
+  });
+
+  const score = (p: YieldPool) =>
+    settings.sort === "volume"
+      ? (volumeOf(p) ?? -1)
+      : settings.sort === "fees"
+        ? (feesOf(p) ?? -1)
+        : settings.sort === "age"
+          ? (p.count ?? -1)
+          : (p.tvlUsd ?? -1);
+
+  const rows: PoolRow[] = filtered
+    .sort((a, b) => score(b) - score(a))
+    .slice(0, 25)
+    .map((p) => ({
+      id: p.pool,
+      protocol: p.project,
+      symbol: p.symbol,
+      chain: p.chain,
+      liquidity: usd(p.tvlUsd),
+      volume: usd(volumeOf(p)),
+      fees: usd(feesOf(p)),
+      apy: pct(p.apy ?? p.apyBase),
+      age: typeof p.count === "number" && p.count > 0 ? `${p.count} days recorded` : null,
+      participants: null,
+      stablecoin: p.stablecoin === true,
+    }));
+
+  return { rows, ok: true };
+}
+
 /** Market figures for the selected network: TVL, DEX volume and chain fees. */
 export async function readPoolSnapshot(settings: DefiSettings): Promise<PoolSnapshot> {
   const target = resolve(settings.network);
