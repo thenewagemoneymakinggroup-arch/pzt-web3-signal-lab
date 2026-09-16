@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { DefiSettings } from "@/lib/positions-view-prefs";
 
 /**
@@ -77,3 +78,40 @@ export const feedLabel: Record<FeedStatus, string> = {
   error: "Data source error",
   stale: "Data is stale",
 };
+
+/**
+ * Live market data for a DeFi selection. Starts from the "not connected"
+ * placeholders above and replaces them once the provider answers, so a reader
+ * never sees a number before there is one.
+ */
+export function useDefiMarketFeed(settings: DefiSettings) {
+  const [feed, setFeed] = useState<{ price: PriceSeries; liquidity: PriceSeries; pool: PoolSnapshot }>(() => ({
+    price: getPriceSeries(settings),
+    liquidity: getPriceSeries(settings),
+    pool: getPoolSnapshot(settings),
+  }));
+  const key = `${settings.network}|${settings.timeframe}|${settings.poolType}`;
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { getDefiMarketData } = await import("@/lib/market-data.functions");
+        const data = await getDefiMarketData({ data: settings });
+        if (!cancelled) setFeed(data);
+      } catch {
+        if (!cancelled)
+          setFeed((prev) => ({
+            ...prev,
+            price: { ...prev.price, status: "error", message: "The market data provider could not be reached." },
+          }));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  return feed;
+}

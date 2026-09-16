@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PriceChart } from "@/components/discover/PriceChart";
-import { feedLabel, getPoolSnapshot, getPriceSeries } from "@/lib/market-data";
+import { feedLabel, useDefiMarketFeed } from "@/lib/market-data";
 import {
   DEFAULT_DEFI,
   DEFAULT_REPORT,
@@ -103,8 +103,10 @@ function DiscoverPage() {
   const [status, setStatus] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const series = getPriceSeries(defi);
-  const snapshot = getPoolSnapshot(defi);
+  const feed = useDefiMarketFeed(defi);
+  const series = feed.price;
+  const liquidity = feed.liquidity;
+  const snapshot = feed.pool;
 
   // Any change is written straight back into the applied saved view, so the DeFi
   // area reopens exactly as it was left — on any device signed in to the account.
@@ -333,7 +335,7 @@ function DiscoverPage() {
             <SectionHeader
               id="defi-charts"
               title="Price and market data"
-              description="Charts render from a connected provider only. Data status and timestamp are shown on every chart."
+              description="Native-token price and chain liquidity from a live market provider. Each chart shows its own data status."
               action={<StatusDot tone="muted" label={feedLabel[series.status]} />}
             />
             <div className="mt-4 grid min-w-0 gap-4 xl:grid-cols-2">
@@ -346,7 +348,7 @@ function DiscoverPage() {
               </Panel>
               <Panel as="div">
                 <PriceChart
-                  series={series}
+                  series={liquidity}
                   title={`Liquidity · ${labelOf(TIMEFRAMES, current.timeframe)}`}
                   shape="line"
                 />
