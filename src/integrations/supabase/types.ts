@@ -14,6 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      academy_invites: {
+        Row: {
+          accepted_at: string | null
+          created_at: string
+          email: string
+          id: string
+          inviter_id: string
+          lesson_id: string | null
+          lesson_title: string | null
+          share_url: string | null
+        }
+        Insert: {
+          accepted_at?: string | null
+          created_at?: string
+          email: string
+          id?: string
+          inviter_id: string
+          lesson_id?: string | null
+          lesson_title?: string | null
+          share_url?: string | null
+        }
+        Update: {
+          accepted_at?: string | null
+          created_at?: string
+          email?: string
+          id?: string
+          inviter_id?: string
+          lesson_id?: string | null
+          lesson_title?: string | null
+          share_url?: string | null
+        }
+        Relationships: []
+      }
       academy_progress: {
         Row: {
           completed: boolean
@@ -213,7 +246,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      academy_leaderboard: {
+        Args: never
+        Returns: {
+          is_me: boolean
+          last_activity: string
+          learner: string
+          lessons_passed: number
+          quiz_score: number
+          quiz_total: number
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
