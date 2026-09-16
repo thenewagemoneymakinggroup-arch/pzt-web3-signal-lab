@@ -1,0 +1,153 @@
+/**
+ * Server-only market data reads. The provider is DefiLlama's public API
+ * (no key required): chain TVL, DEX volume, chain fees and native-token price
+ * history. Nothing here invents a number — a failed or empty upstream read is
+ * reported as an error/pending state so screens can say so.
+ */
+import type { DefiNetwork, DefiSettings, DefiTimeframe } from "@/lib/positions-view-prefs";
+import type { PoolSnapshot, PriceSeries } from "@/lib/market-data";
+
+export const MARKET_SOURCE = "DefiLlama";
+
+/** DefiLlama chain names and native-token ids per app network. */
+const CHAINS: Record<Exclude<DefiNetwork, "all">, { chain: string; coin: string; symbol: string }> = {
+  Solana: { chain: "Solana", coin: "coingecko:solana", symbol: "SOL" },
+  "BNB Smart Chain": { chain: "BSC", coin: "coingecko:binancecoin", symbol: "BNB" },
+  Base: { chain: "Base", coin: "coingecko:ethereum", symbol: "ETH" },
+  Arbitrum: { chain: "Arbitrum", coin: "coingecko:ethereum", symbol: "ETH" },
+  Sui: { chain: "Sui", coin: "coingecko:sui", symbol: "SUI" },
+  Polygon: { chain: "Polygon", coin: "coingecko:matic-network", symbol: "POL" },
+};
+
+const SPAN: Record<DefiTimeframe, { span: number; period: string; days: number }> = {
+  "24h": { span: 24, period: "1h", days: 1 },
+  "7d": { span: 7, period: "1d", days: 7 },
+  "30d": { span: 30, period: "1d", days: 30 },
+};
+
+type CacheEntry = { at: number; value: unknown };
+const cache = new Map<string, CacheEntry>();
+const TTL_MS = 5 * 60 * 1000;
+
+async function getJson<T>(url: string): Promise<T | null> {
+  const hit = cache.get(url);
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.value as T;
+  try {
+    const res = await fetch(url, { headers: { accept: "application/json" } });
+    if (!res.ok) return null;
+    const value = (await res.json()) as T;
+    cache.set(url, { at: Date.now(), value });
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+const usd = (n: number | null | undefined) => {
+  if (typeof n !== "number" || !Number.isFinite(n)) return null;
+  const abs = Math.abs(n);
+  const unit = abs >= 1e12 ? ["T", 1e12] : abs >= 1e9 ? ["B", 1e9] : abs >= 1e6 ? ["M", 1e6] : abs >= 1e3 ? ["K", 1e3] : ["", 1];
+  return `$${(n / (unit[1] as number)).toFixed(2)}${unit[0]}`;
+};
+
+function resolve(network: DefiNetwork) {
+  return network === "all" ? null : CHAINS[network];
+}
+
+/** Native-token price history for the selected network and timeframe. */
+export async function readPriceSeries(settings: DefiSettings): Promise<PriceSeries> {
+  const target = resolve(settings.network) ?? CHAINS.Solana;
+  const { span, period } = SPAN[settings.timeframe];
+  const data = await getJson<{
+    coins?: Record<string, { symbol?: string; prices?: { timestamp: number; price: number }[] }>;
+  }>(`https://coins.llama.fi/chart/${target.coin}?span=${span}&period=${period}&searchWidth=600`);
+  const prices = data?.coins?.[target.coin]?.prices ?? [];
+  if (prices.length === 0) {
+    return {
+      status: "error",
+      points: [],
+      updatedAt: null,
+      source: MARKET_SOURCE,
+      message: `${MARKET_SOURCE} did not return a price history for ${target.symbol} just now.`,
+    };
+  }
+  const points = prices.map((p) => ({ t: p.timestamp * 1000, value: p.price }));
+  const last = points[points.length - 1]!;
+  return {
+    status: "ready",
+    points,
+    updatedAt: last.t,
+    source: MARKET_SOURCE,
+    message: `${target.symbol} price from ${MARKET_SOURCE}, ${settings.timeframe} window.`,
+  };
+}
+
+/** Chain liquidity (TVL) history for the selected network and timeframe. */
+export async function readLiquiditySeries(settings: DefiSettings): Promise<PriceSeries> {
+  const target = resolve(settings.network);
+  const url = target
+    ? `https://api.llama.fi/v2/historicalChainTvl/${encodeURIComponent(target.chain)}`
+    : "https://api.llama.fi/v2/historicalChainTvl";
+  const rows = await getJson<{ date: number; tvl: number }[]>(url);
+  if (!rows || rows.length === 0) {
+    return {
+      status: "error",
+      points: [],
+      updatedAt: null,
+      source: MARKET_SOURCE,
+      message: `${MARKET_SOURCE} did not return liquidity history for this network just now.`,
+    };
+  }
+  const { days } = SPAN[settings.timeframe];
+  const points = rows.slice(-Math.max(days, 2)).map((r) => ({ t: r.date * 1000, value: r.tvl }));
+  const last = points[points.length - 1]!;
+  return {
+    status: "ready",
+    points,
+    updatedAt: last.t,
+    source: MARKET_SOURCE,
+    message: `${target ? target.chain : "All chains"} total value locked from ${MARKET_SOURCE}.`,
+  };
+}
+
+/** Market figures for the selected network: TVL, DEX volume and chain fees. */
+export async function readPoolSnapshot(settings: DefiSettings): Promise<PoolSnapshot> {
+  const target = resolve(settings.network);
+  const suffix = "?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true";
+  const chainPath = target ? `/${encodeURIComponent(target.chain)}` : "";
+  type Overview = { total24h?: number; total7d?: number; total30d?: number; change_1d?: number };
+  const [chains, dexs, fees] = await Promise.all([
+    getJson<{ name: string; tvl: number }[]>("https://api.llama.fi/v2/chains"),
+    getJson<Overview>(`https://api.llama.fi/overview/dexs${chainPath}${suffix}`),
+    getJson<Overview>(`https://api.llama.fi/overview/fees${chainPath}${suffix}`),
+  ]);
+
+  const tvl = target
+    ? (chains?.find((c) => c.name === target.chain)?.tvl ?? null)
+    : (chains?.reduce((sum, c) => sum + (c.tvl || 0), 0) ?? null);
+  const pick = (o: Overview | null) =>
+    settings.timeframe === "24h" ? o?.total24h : settings.timeframe === "7d" ? o?.total7d : o?.total30d;
+  const volume = pick(dexs) ?? null;
+  const feeTotal = pick(fees) ?? null;
+  const ok = tvl !== null || volume !== null || feeTotal !== null;
+
+  return {
+    status: ok ? "ready" : "error",
+    updatedAt: ok ? Date.now() : null,
+    source: MARKET_SOURCE,
+    rows: [],
+    message: ok
+      ? `${target ? target.chain : "All chains"} figures from ${MARKET_SOURCE} (${settings.timeframe} window). Individual pool depth, age and participant counts need an on-chain indexer, which is not connected.`
+      : `${MARKET_SOURCE} did not return market figures for this network just now.`,
+    metrics: [
+      { key: "liquidity", label: "Liquidity (chain TVL)", value: usd(tvl) },
+      { key: "tvl", label: `TVL change (${settings.timeframe})`, value: null },
+      { key: "volume", label: `DEX volume (${settings.timeframe})`, value: usd(volume) },
+      { key: "fees", label: `Fees (${settings.timeframe})`, value: usd(feeTotal) },
+      { key: "apr", label: "APR / APY", value: null },
+      { key: "age", label: "Pool age", value: null },
+      { key: "txs", label: "Transactions", value: null },
+      { key: "participants", label: "Participants", value: null },
+    ],
+  };
+}
