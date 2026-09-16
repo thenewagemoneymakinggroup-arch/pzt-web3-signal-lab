@@ -40,6 +40,12 @@ export type PoolRow = {
   age: string | null;
   participants: string | null;
   stablecoin: boolean;
+  /** Window the volume figure covers, when it differs from the chosen timeframe. */
+  volumeWindow?: string;
+  /** Label for the fees slot, when the source reports trade counts instead. */
+  feesLabel?: string;
+  /** Provider the row itself came from, when it differs from the chart source. */
+  rowSource?: string;
 };
 
 export type PoolSnapshot = {
@@ -88,6 +94,9 @@ export function getPoolSnapshot(settings: DefiSettings): PoolSnapshot {
   };
 }
 
+/** How often an open DeFi screen re-reads the live feed. */
+const REFRESH_MS = 2 * 60 * 1000;
+
 export const feedLabel: Record<FeedStatus, string> = {
   pending: "Data source not connected",
   ready: "Live",
@@ -106,11 +115,11 @@ export function useDefiMarketFeed(settings: DefiSettings) {
     liquidity: getPriceSeries(settings),
     pool: getPoolSnapshot(settings),
   }));
-  const key = `${settings.network}|${settings.timeframe}|${settings.poolType}`;
+  const key = `${settings.network}|${settings.timeframe}|${settings.poolType}|${settings.sort}|${settings.search}`;
 
   useEffect(() => {
     let cancelled = false;
-    void (async () => {
+    const read = async () => {
       try {
         const { getDefiMarketData } = await import("@/lib/market-data.functions");
         const data = await getDefiMarketData({ data: settings });
@@ -122,9 +131,17 @@ export function useDefiMarketFeed(settings: DefiSettings) {
             price: { ...prev.price, status: "error", message: "The market data provider could not be reached." },
           }));
       }
-    })();
+    };
+    void read();
+    // Prices, liquidity and pool activity refresh on their own so an open screen
+    // keeps up with the market without a manual reload.
+    const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      void read();
+    }, REFRESH_MS);
     return () => {
       cancelled = true;
+      clearInterval(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);

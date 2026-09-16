@@ -103,11 +103,6 @@ function DiscoverPage() {
   const [status, setStatus] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const feed = useDefiMarketFeed(defi);
-  const series = feed.price;
-  const liquidity = feed.liquidity;
-  const snapshot = feed.pool;
-
   // Any change is written straight back into the applied saved view, so the DeFi
   // area reopens exactly as it was left — on any device signed in to the account.
   const update = (patch: Partial<DefiSettings>) => {
@@ -134,6 +129,13 @@ function DiscoverPage() {
     if (appliedView) update(patch);
     else setPending((prev) => ({ ...prev, ...patch }));
   };
+
+  // The live feed follows whatever selection is on screen, whether it lives in
+  // an applied saved view or in the not-yet-saved local selection.
+  const feed = useDefiMarketFeed(current);
+  const series = feed.price;
+  const liquidity = feed.liquidity;
+  const snapshot = feed.pool;
 
   const saveDefiView = () => {
     const base = `DeFi · ${labelOf(NETWORKS, current.network)} · ${labelOf(TIMEFRAMES, current.timeframe)}`;
@@ -389,7 +391,7 @@ function DiscoverPage() {
                   tone={snapshot.rows.length > 0 ? "muted" : "warning"}
                   label={
                     snapshot.rows.length > 0
-                      ? `Live · ${snapshot.source ?? "provider"}`
+                      ? `Live · ${snapshot.rows[0]?.rowSource ?? snapshot.source ?? "provider"}`
                       : feedLabel[snapshot.status]
                   }
                 />
@@ -419,8 +421,8 @@ function DiscoverPage() {
                         {(
                           [
                             ["Liquidity", pool.liquidity],
-                            [`Volume (${current.timeframe})`, pool.volume],
-                            ["Fees", pool.fees],
+                            [`Volume (${pool.volumeWindow ?? current.timeframe})`, pool.volume],
+                            [pool.feesLabel ?? "Fees", pool.fees],
                             ["APY", pool.apy],
                             ["History", pool.age],
                             ["Participants", pool.participants],
