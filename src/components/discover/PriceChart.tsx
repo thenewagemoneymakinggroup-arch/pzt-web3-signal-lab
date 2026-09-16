@@ -17,6 +17,17 @@ import { feedLabel, type PriceSeries } from "@/lib/market-data";
  * is shown with an explicit "no data" message rather than any drawn line, so a
  * reader can never mistake an empty chart for a flat market.
  */
+
+const timeTick = (t: number) =>
+  new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric" });
+const valueTick = (v: number) => {
+  const abs = Math.abs(v);
+  if (abs >= 1e9) return `${(v / 1e9).toFixed(1)}B`;
+  if (abs >= 1e6) return `${(v / 1e6).toFixed(1)}M`;
+  if (abs >= 1e3) return `${(v / 1e3).toFixed(1)}K`;
+  return v.toFixed(2);
+};
+
 export function PriceChart({
   series,
   title,
@@ -40,17 +51,17 @@ export function PriceChart({
           {shape === "line" ? (
             <LineChart data={series.points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-              <XAxis dataKey="t" hide={empty} tick={{ fontSize: 11 }} stroke="var(--color-border)" />
-              <YAxis hide={empty} tick={{ fontSize: 11 }} stroke="var(--color-border)" width={48} />
-              <Tooltip />
+              <XAxis dataKey="t" hide={empty} tick={{ fontSize: 11 }} tickFormatter={timeTick} minTickGap={24} stroke="var(--color-border)" />
+              <YAxis hide={empty} tick={{ fontSize: 11 }} tickFormatter={valueTick} stroke="var(--color-border)" width={52} />
+              <Tooltip labelFormatter={(l) => timeTick(Number(l))} formatter={(v) => valueTick(Number(v))} />
               <Line type="monotone" dataKey="value" stroke="var(--color-gold)" dot={false} />
             </LineChart>
           ) : (
             <AreaChart data={series.points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-              <XAxis dataKey="t" hide={empty} tick={{ fontSize: 11 }} stroke="var(--color-border)" />
-              <YAxis hide={empty} tick={{ fontSize: 11 }} stroke="var(--color-border)" width={48} />
-              <Tooltip />
+              <XAxis dataKey="t" hide={empty} tick={{ fontSize: 11 }} tickFormatter={timeTick} minTickGap={24} stroke="var(--color-border)" />
+              <YAxis hide={empty} tick={{ fontSize: 11 }} tickFormatter={valueTick} stroke="var(--color-border)" width={52} />
+              <Tooltip labelFormatter={(l) => timeTick(Number(l))} formatter={(v) => valueTick(Number(v))} />
               <Area
                 type="monotone"
                 dataKey="value"
