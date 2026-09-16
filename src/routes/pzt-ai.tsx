@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageContainer } from "@/components/layout/AppShell";
+import { PztAiChat } from "@/components/ai/PztAiChat";
 import { SavedViewsMenu } from "@/components/views/SavedViewsMenu";
 import {
   EmptyState,
@@ -71,6 +72,23 @@ function PztAiPage() {
           PZT never takes custody and never asks for a seed phrase, private key or wallet password.
         </AlertDescription>
       </Alert>
+
+      <section aria-labelledby="pzt-ai-chat" className="min-w-0">
+        <SectionHeader
+          id="pzt-ai-chat"
+          title="Ask PZT AI"
+          description="Questions on DeFi, crypto, forex, liquidity provision and risk, answered with your own Positions and Discover selection. Never a price prediction, never financial advice."
+        />
+        <Panel as="div" className="mt-4">
+          <PztAiChat
+            suggestions={[
+              "Summarise my open positions",
+              "What risks should I watch in the pool I selected?",
+              "Explain how Copy LP differs from Autonomous LP",
+            ]}
+          />
+        </Panel>
+      </section>
 
       <Tabs defaultValue="autonomous" className="min-w-0">
         <TabsList aria-label="PZT AI functions" className="w-full max-w-full overflow-x-auto">

@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { PageContainer } from "@/components/layout/AppShell";
+import { PztAiChat } from "@/components/ai/PztAiChat";
 import { EmptyState, Panel, PlaceholderBlock, SectionHeader } from "@/components/common/panels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -158,13 +159,15 @@ function AcademyPage() {
           <SectionHeader
             id="mentor"
             title="AI Mentor"
-            description="Will explain APR, APY, impermanent loss, ranges, fees, volatility and exit conditions in the context of what you are looking at."
+            description="Explains APR, APY, impermanent loss, ranges, fees, volatility and exit conditions using your own positions and Discover selection. Nothing here is financial advice and no outcome is guaranteed."
           />
           <Panel as="div" className="mt-4">
-            <PlaceholderBlock
-              title="Mentor not connected"
-              note="Contextual explanations arrive once the governed knowledge base and AI service are connected."
-              height="lg"
+            <PztAiChat
+              suggestions={[
+                "Explain impermanent loss with a simple example",
+                "How do I size a liquidity position sensibly?",
+                "What does APR mean for a concentrated pool?",
+              ]}
             />
           </Panel>
         </section>

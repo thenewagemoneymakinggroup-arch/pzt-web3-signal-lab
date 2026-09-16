@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, MessageSquare } from "lucide-react";
+import { PztAiChat } from "@/components/ai/PztAiChat";
 import { Panel } from "@/components/common/panels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,12 @@ export function LessonCard({
   const [open, setOpen] = useState(false);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [checked, setChecked] = useState(false);
+  const [showChat, setShowChat] = useState(false);
+  const lessonContext = [
+    `Lesson: ${lesson.title} (${lesson.level})`,
+    lesson.summary,
+    ...lesson.sections.map((section) => `${section.heading}: ${section.body}`),
+  ].join("\n\n");
   const total = lesson.quiz.length;
   const score = lesson.quiz.filter((q) => answers[q.id] === q.answer).length;
   const passed = record?.completed === true;
@@ -182,6 +189,40 @@ export function LessonCard({
             </p>
           ) : null}
         </form>
+
+        <div className="mt-6 min-w-0 rounded-lg border border-border bg-elevated/40 p-4">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-label text-gold">Ask PZT AI about this lesson</p>
+              <p className="text-support mt-1 text-muted-foreground">
+                Answers stay with this reading and your own positions. Not financial advice.
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant={showChat ? "secondary" : "outline"}
+              aria-expanded={showChat}
+              onClick={() => setShowChat((v) => !v)}
+            >
+              <MessageSquare aria-hidden className="size-4" />
+              {showChat ? "Hide chat" : "Open chat"}
+            </Button>
+          </div>
+          {showChat ? (
+            <PztAiChat
+              className="mt-4"
+              height="h-[22rem]"
+              lessonId={lesson.id}
+              lessonContext={lessonContext}
+              placeholder={`Ask about “${lesson.title}”…`}
+              suggestions={[
+                `Explain “${lesson.title}” in simpler terms`,
+                "What is the main risk here?",
+                "How does this apply to my positions?",
+              ]}
+            />
+          ) : null}
+        </div>
       </div>
     </Panel>
   );
