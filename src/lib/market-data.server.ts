@@ -148,12 +148,125 @@ const pct = (n: number | null | undefined) =>
   typeof n === "number" && Number.isFinite(n) ? `${n.toFixed(2)}%` : null;
 
 /**
- * Real liquidity pools for the current selection, read from DefiLlama's yields
- * dataset (per-pool TVL, APY, swap volume and the length of its recorded
- * history). Per-pool holder/participant counts are not published by any free
- * source, so that column stays empty rather than being estimated.
+ * Per-pool trading activity from GeckoTerminal's public API (no key): pool
+ * reserves, 24-hour swap volume, distinct buying and selling wallets, trade
+ * counts and the pool's on-chain creation time. Used for a single network,
+ * where per-pool participants are actually published.
+ */
+const ACTIVITY_SOURCE = "GeckoTerminal";
+
+type GtPool = {
+  id: string;
+  attributes?: {
+    name?: string;
+    reserve_in_usd?: string;
+    pool_created_at?: string;
+    volume_usd?: Record<string, string>;
+    transactions?: Record<string, { buys?: number; sells?: number; buyers?: number; sellers?: number }>;
+  };
+  relationships?: { dex?: { data?: { id?: string } } };
+};
+
+const num = (value: string | undefined | null) => {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+};
+
+const count = (n: number | null) =>
+  typeof n === "number" && Number.isFinite(n) ? n.toLocaleString("en-US") : null;
+
+async function readActivityPoolRows(settings: DefiSettings, gtNetwork: string, chainLabel: string) {
+  const pages = await Promise.all([
+    getJson<{ data?: GtPool[] }>(`https://api.geckoterminal.com/api/v2/networks/${gtNetwork}/pools?page=1`),
+    getJson<{ data?: GtPool[] }>(`https://api.geckoterminal.com/api/v2/networks/${gtNetwork}/pools?page=2`),
+  ]);
+  const all = [...(pages[0]?.data ?? []), ...(pages[1]?.data ?? [])];
+  if (all.length === 0) return { rows: [] as PoolRow[], ok: false };
+
+  const term = settings.search.trim().toLowerCase();
+  const dexOf = (p: GtPool) => p.relationships?.dex?.data?.id ?? "";
+  const liquidityOf = (p: GtPool) => num(p.attributes?.reserve_in_usd);
+  const volumeOf = (p: GtPool) => num(p.attributes?.volume_usd?.["h24"]);
+  const tx = (p: GtPool) => p.attributes?.transactions?.["h24"];
+  const participantsOf = (p: GtPool) => {
+    const t = tx(p);
+    if (!t) return null;
+    const buyers = t.buyers ?? 0;
+    const sellers = t.sellers ?? 0;
+    return buyers + sellers > 0 ? buyers + sellers : null;
+  };
+  const ageDaysOf = (p: GtPool) => {
+    const created = p.attributes?.pool_created_at;
+    if (!created) return null;
+    const ms = Date.now() - new Date(created).getTime();
+    return Number.isFinite(ms) ? Math.max(Math.floor(ms / 86_400_000), 0) : null;
+  };
+
+  const typeMatches = (p: GtPool) => {
+    if (settings.poolType === "all") return true;
+    const text = `${dexOf(p)} ${p.attributes?.name ?? ""}`.toLowerCase();
+    if (settings.poolType === "Stablecoin")
+      return /usdc|usdt|dai|fdusd|usde|pyusd|usds/.test(text);
+    if (settings.poolType === "DLMM") return text.includes("dlmm") || text.includes("meteora");
+    if (settings.poolType === "CLMM")
+      return text.includes("clmm") || text.includes("whirlpool") || text.includes("v3");
+    return !/clmm|dlmm|whirlpool/.test(text);
+  };
+
+  const filtered = all.filter((p) => {
+    if (!typeMatches(p)) return false;
+    if (!term) return true;
+    return `${p.attributes?.name ?? ""} ${dexOf(p)}`.toLowerCase().includes(term);
+  });
+
+  const score = (p: GtPool) =>
+    settings.sort === "volume" || settings.sort === "fees"
+      ? (volumeOf(p) ?? -1)
+      : settings.sort === "age"
+        ? (ageDaysOf(p) ?? -1)
+        : (liquidityOf(p) ?? -1);
+
+  const rows: PoolRow[] = filtered
+    .sort((a, b) => score(b) - score(a))
+    .slice(0, 25)
+    .map((p) => {
+      const t = tx(p);
+      const trades = (t?.buys ?? 0) + (t?.sells ?? 0);
+      const ageDays = ageDaysOf(p);
+      return {
+        id: p.id,
+        protocol: dexOf(p) || ACTIVITY_SOURCE,
+        symbol: p.attributes?.name ?? "Pool",
+        chain: chainLabel,
+        liquidity: usd(liquidityOf(p)),
+        volume: usd(volumeOf(p)),
+        fees: trades > 0 ? `${count(trades)} trades (24h)` : null,
+        apy: null,
+        age: ageDays === null ? null : `${ageDays} days old`,
+        participants: count(participantsOf(p)),
+        stablecoin: /usdc|usdt|dai|fdusd|usde/.test((p.attributes?.name ?? "").toLowerCase()),
+      };
+    });
+
+  return { rows, ok: rows.length > 0 };
+}
+
+/**
+ * Real liquidity pools for the current selection. A single network reads
+ * per-pool activity (including distinct participating wallets) from
+ * GeckoTerminal; "all networks" falls back to DefiLlama's yields dataset,
+ * which publishes TVL and APY but no participant counts.
  */
 export async function readPoolRows(settings: DefiSettings) {
+  const network = resolve(settings.network);
+  if (network) {
+    const live = await readActivityPoolRows(settings, network.gt, network.chain);
+    if (live.ok) return live;
+  }
+  return readYieldPoolRows(settings);
+}
+
+async function readYieldPoolRows(settings: DefiSettings) {
   const target = resolve(settings.network);
   const data = await getJson<{ data?: YieldPool[] }>("https://yields.llama.fi/pools");
   const all = data?.data ?? [];
