@@ -26,12 +26,28 @@ export type MarketMetric = {
   value: string | null;
 };
 
+/** One real liquidity pool read from the connected on-chain source. */
+export type PoolRow = {
+  id: string;
+  protocol: string;
+  symbol: string;
+  chain: string;
+  /** Formatted figures, or null when the source has none for that pool. */
+  liquidity: string | null;
+  volume: string | null;
+  fees: string | null;
+  apy: string | null;
+  age: string | null;
+  participants: string | null;
+  stablecoin: boolean;
+};
+
 export type PoolSnapshot = {
   status: FeedStatus;
   updatedAt: number | null;
   source: string | null;
   metrics: MarketMetric[];
-  rows: never[];
+  rows: PoolRow[];
   message: string;
 };
 
