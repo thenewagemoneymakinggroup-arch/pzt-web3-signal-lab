@@ -36,12 +36,18 @@ async function getJson<T>(url: string): Promise<T | null> {
   const hit = cache.get(url);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.value as T;
   try {
-    const res = await fetch(url, { headers: { accept: "application/json" } });
-    if (!res.ok) return null;
+    const res = await fetch(url, {
+      headers: { accept: "application/json", "user-agent": "pzt-signal-lab/1.0" },
+    });
+    if (!res.ok) {
+      console.warn("[market-data] upstream not ok", url, res.status);
+      return null;
+    }
     const value = (await res.json()) as T;
     cache.set(url, { at: Date.now(), value });
     return value;
-  } catch {
+  } catch (error) {
+    console.warn("[market-data] upstream failed", url, error);
     return null;
   }
 }
