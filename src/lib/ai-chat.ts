@@ -48,7 +48,7 @@ export function getPztChat(): Chat<UIMessage> {
         headers: await bearerHeaders(),
       }),
     }),
-    onFinish: ({ message }) => {
+    onFinish: ({ message }: { message: UIMessage }) => {
       const content = messageText(message);
       if (!content) return;
       void appendChatMessage({ data: { role: "assistant", content } }).catch(() => undefined);
