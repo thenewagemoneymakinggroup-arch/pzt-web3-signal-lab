@@ -5,7 +5,7 @@
  * reported as an error/pending state so screens can say so.
  */
 import type { DefiNetwork, DefiSettings, DefiTimeframe } from "@/lib/positions-view-prefs";
-import type { PoolSnapshot, PriceSeries } from "@/lib/market-data";
+import type { PoolRow, PoolSnapshot, PriceSeries } from "@/lib/market-data";
 
 export const MARKET_SOURCE = "DefiLlama";
 
