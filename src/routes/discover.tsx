@@ -391,7 +391,7 @@ function DiscoverPage() {
                   tone={snapshot.rows.length > 0 ? "muted" : "warning"}
                   label={
                     snapshot.rows.length > 0
-                      ? `Live · ${snapshot.source ?? "provider"}`
+                      ? `Live · ${snapshot.rows[0]?.rowSource ?? snapshot.source ?? "provider"}`
                       : feedLabel[snapshot.status]
                   }
                 />
@@ -421,11 +421,8 @@ function DiscoverPage() {
                         {(
                           [
                             ["Liquidity", pool.liquidity],
-                            [`Volume (${current.timeframe})`, pool.volume],
-                            [
-                              pool.fees?.includes("trades") ? "Trades (24h)" : "Fees",
-                              pool.fees,
-                            ],
+                            [`Volume (${pool.volumeWindow ?? current.timeframe})`, pool.volume],
+                            [pool.feesLabel ?? "Fees", pool.fees],
                             ["APY", pool.apy],
                             ["History", pool.age],
                             ["Participants", pool.participants],

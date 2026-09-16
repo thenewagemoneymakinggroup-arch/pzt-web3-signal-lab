@@ -40,6 +40,12 @@ export type PoolRow = {
   age: string | null;
   participants: string | null;
   stablecoin: boolean;
+  /** Window the volume figure covers, when it differs from the chosen timeframe. */
+  volumeWindow?: string;
+  /** Label for the fees slot, when the source reports trade counts instead. */
+  feesLabel?: string;
+  /** Provider the row itself came from, when it differs from the chart source. */
+  rowSource?: string;
 };
 
 export type PoolSnapshot = {
