@@ -23,8 +23,8 @@ export function LessonCard({
   record: LessonRecord | undefined;
   onResult: (score: number, total: number, passed: boolean) => void;
   /** Applies this lesson's practice view across Positions, Discover and Reports. */
-  onApplyView?: () => void;
-  viewApplied?: boolean;
+  onApplyView?: (() => void) | undefined;
+  viewApplied?: boolean | undefined;
 }) {
   const bodyId = useId();
   const [open, setOpen] = useState(false);
