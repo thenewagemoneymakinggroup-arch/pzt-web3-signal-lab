@@ -420,7 +420,10 @@ function DiscoverPage() {
                           [
                             ["Liquidity", pool.liquidity],
                             [`Volume (${current.timeframe})`, pool.volume],
-                            ["Fees", pool.fees],
+                            [
+                              pool.fees?.includes("trades") ? "Trades (24h)" : "Fees",
+                              pool.fees,
+                            ],
                             ["APY", pool.apy],
                             ["History", pool.age],
                             ["Participants", pool.participants],
