@@ -209,11 +209,15 @@ export async function readPoolSnapshot(settings: DefiSettings): Promise<PoolSnap
   const suffix = "?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true";
   const chainPath = target ? `/${encodeURIComponent(target.chain)}` : "";
   type Overview = { total24h?: number; total7d?: number; total30d?: number; change_1d?: number };
-  const [chains, dexs, fees] = await Promise.all([
+  const [chains, dexs, fees, pools] = await Promise.all([
     getJson<{ name: string; tvl: number }[]>("https://api.llama.fi/v2/chains"),
     getJson<Overview>(`https://api.llama.fi/overview/dexs${chainPath}${suffix}`),
     getJson<Overview>(`https://api.llama.fi/overview/fees${chainPath}${suffix}`),
+    readPoolRows(settings),
   ]);
+  const rows = pools.rows;
+  const topApy = rows.find((r) => r.apy !== null)?.apy ?? null;
+  const topAge = rows.find((r) => r.age !== null)?.age ?? null;
 
   const tvl = target
     ? (chains?.find((c) => c.name === target.chain)?.tvl ?? null)
@@ -222,24 +226,24 @@ export async function readPoolSnapshot(settings: DefiSettings): Promise<PoolSnap
     settings.timeframe === "24h" ? o?.total24h : settings.timeframe === "7d" ? o?.total7d : o?.total30d;
   const volume = pick(dexs) ?? null;
   const feeTotal = pick(fees) ?? null;
-  const ok = tvl !== null || volume !== null || feeTotal !== null;
+  const ok = tvl !== null || volume !== null || feeTotal !== null || rows.length > 0;
 
   return {
     status: ok ? "ready" : "error",
     updatedAt: ok ? Date.now() : null,
     source: MARKET_SOURCE,
-    rows: [],
+    rows,
     message: ok
-      ? `${target ? target.chain : "All chains"} figures from ${MARKET_SOURCE} (${settings.timeframe} window). Individual pool depth, age and participant counts need an on-chain indexer, which is not connected.`
+      ? `${target ? target.chain : "All chains"} figures and ${rows.length} live pools from ${MARKET_SOURCE} (${settings.timeframe} window). Per-pool participant counts are not published by the source, so they stay empty rather than being estimated.`
       : `${MARKET_SOURCE} did not return market figures for this network just now.`,
     metrics: [
       { key: "liquidity", label: "Liquidity (chain TVL)", value: usd(tvl) },
       { key: "tvl", label: `TVL change (${settings.timeframe})`, value: null },
       { key: "volume", label: `DEX volume (${settings.timeframe})`, value: usd(volume) },
       { key: "fees", label: `Fees (${settings.timeframe})`, value: usd(feeTotal) },
-      { key: "apr", label: "APR / APY", value: null },
-      { key: "age", label: "Pool age", value: null },
-      { key: "txs", label: "Transactions", value: null },
+      { key: "apr", label: "Top pool APY", value: topApy },
+      { key: "age", label: "Top pool history", value: topAge },
+      { key: "txs", label: "Pools listed", value: rows.length > 0 ? String(rows.length) : null },
       { key: "participants", label: "Participants", value: null },
     ],
   };
