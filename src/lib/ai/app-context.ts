@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { listPositions, type PositionRow } from "@/lib/positions.functions";
-import { usePositionsViewPrefs } from "@/lib/positions-view-prefs";
+import { DEFAULT_DEFI, usePositionsViewPrefs } from "@/lib/positions-view-prefs";
 import { getPoolSnapshot, getPriceSeries } from "@/lib/market-data";
 import { hasSession } from "@/lib/session";
 
