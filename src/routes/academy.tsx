@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { LessonCard } from "@/components/academy/LessonCard";
 import { CURRICULUM, findLesson } from "@/lib/academy/curriculum";
 import { useAcademyProgress } from "@/lib/academy-progress";
+import { useLessonViews } from "@/lib/academy/lesson-views";
+import { SavedViewsMenu } from "@/components/views/SavedViewsMenu";
 
 export const Route = createFileRoute("/academy")({
   head: () => ({
@@ -33,6 +35,7 @@ export const Route = createFileRoute("/academy")({
 function AcademyPage() {
   const { records, percent, completedCount, lessonCount, loading, error, save, reset } =
     useAcademyProgress();
+  const lessonViews = useLessonViews();
 
   const onResult = (lessonId: string, score: number, total: number, passed: boolean) => {
     void save(lessonId, score, total, passed).then((ok) => {
@@ -49,9 +52,12 @@ function AcademyPage() {
       title="Learn the markets you operate in"
       description="Every lesson is versioned with the app and carries its level, reading time and assessment. Nothing here is financial advice and no outcome is guaranteed."
       actions={
-        <Badge variant="outline" className="border-gold/40 text-gold">
-          {lessonCount} lessons
-        </Badge>
+        <>
+          <Badge variant="outline" className="self-center border-gold/40 text-gold">
+            {lessonCount} lessons
+          </Badge>
+          <SavedViewsMenu surface="Academy" />
+        </>
       }
     >
       <section aria-labelledby="progress" className="min-w-0">
@@ -126,6 +132,18 @@ function AcademyPage() {
                 lesson={lesson}
                 record={records[lesson.id]}
                 onResult={(score, total, passed) => onResult(lesson.id, score, total, passed)}
+                viewApplied={lessonViews.isApplied(lesson)}
+                onApplyView={
+                  lesson.practice
+                    ? () => {
+                        const view = lessonViews.apply(lesson);
+                        if (view)
+                          toast.success(
+                            `“${view.name}” applied — open Positions, Discover or Reports to see it`,
+                          );
+                      }
+                    : undefined
+                }
               />
             ))}
           </div>
