@@ -1,4 +1,5 @@
-import { Chat, DefaultChatTransport, type UIMessage } from "ai";
+import { DefaultChatTransport, type UIMessage } from "ai";
+import { Chat } from "@ai-sdk/react";
 import { supabase } from "@/integrations/supabase/client";
 import { appendChatMessage, clearChatMessages, listChatMessages } from "@/lib/ai-chat.functions";
 import { hasSession } from "@/lib/session";
