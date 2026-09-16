@@ -110,7 +110,7 @@ export function useDefiMarketFeed(settings: DefiSettings) {
 
   useEffect(() => {
     let cancelled = false;
-    void (async () => {
+    const read = async () => {
       try {
         const { getDefiMarketData } = await import("@/lib/market-data.functions");
         const data = await getDefiMarketData({ data: settings });
@@ -122,9 +122,17 @@ export function useDefiMarketFeed(settings: DefiSettings) {
             price: { ...prev.price, status: "error", message: "The market data provider could not be reached." },
           }));
       }
-    })();
+    };
+    void read();
+    // Prices, liquidity and pool activity refresh on their own so an open screen
+    // keeps up with the market without a manual reload.
+    const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      void read();
+    }, REFRESH_MS);
     return () => {
       cancelled = true;
+      clearInterval(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
