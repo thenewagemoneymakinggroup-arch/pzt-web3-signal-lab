@@ -109,7 +109,7 @@ export function useDefiMarketFeed(settings: DefiSettings) {
     liquidity: getPriceSeries(settings),
     pool: getPoolSnapshot(settings),
   }));
-  const key = `${settings.network}|${settings.timeframe}|${settings.poolType}`;
+  const key = `${settings.network}|${settings.timeframe}|${settings.poolType}|${settings.sort}|${settings.search}`;
 
   useEffect(() => {
     let cancelled = false;
