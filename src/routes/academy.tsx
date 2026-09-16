@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { PageContainer } from "@/components/layout/AppShell";
+import { PztAiChat } from "@/components/ai/PztAiChat";
 import { EmptyState, Panel, PlaceholderBlock, SectionHeader } from "@/components/common/panels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
