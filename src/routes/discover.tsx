@@ -383,14 +383,63 @@ function DiscoverPage() {
             <SectionHeader
               id="defi-pools"
               title="Pool discovery"
-              description="Selecting a pool leads into S Deploy for a single position, or M Deploy to apply one strategy across several pools."
-              action={<StatusDot tone="warning" label="On-chain data not connected" />}
+              description="Real pools for the current network, pool type and ordering. A dash means the source publishes no figure for that pool — never a zero."
+              action={
+                <StatusDot
+                  tone={snapshot.rows.length > 0 ? "muted" : "warning"}
+                  label={
+                    snapshot.rows.length > 0
+                      ? `Live · ${snapshot.source ?? "provider"}`
+                      : feedLabel[snapshot.status]
+                  }
+                />
+              }
             />
             <Panel as="div" className="mt-4">
-              <EmptyState
-                title="No pools to show"
-                description="Pools, liquidity, TVL and fee data are read from connected on-chain and protocol sources only."
-              />
+              {snapshot.rows.length === 0 ? (
+                <EmptyState
+                  title="No pools to show"
+                  description="No pool from the connected source matches this network, pool type and search."
+                />
+              ) : (
+                <ul className="grid min-w-0 gap-2">
+                  {snapshot.rows.map((pool) => (
+                    <li
+                      key={pool.id}
+                      className="min-w-0 rounded-lg border border-border bg-elevated/40 px-3 py-2"
+                    >
+                      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3">
+                        <p className="min-w-0 truncate text-sm">
+                          {pool.symbol}
+                          <span className="text-muted-foreground"> · {pool.protocol}</span>
+                        </p>
+                        <p className="text-support text-muted-foreground shrink-0">{pool.chain}</p>
+                      </div>
+                      <dl className="text-support mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+                        {(
+                          [
+                            ["Liquidity", pool.liquidity],
+                            [`Volume (${current.timeframe})`, pool.volume],
+                            ["Fees", pool.fees],
+                            ["APY", pool.apy],
+                            ["History", pool.age],
+                            ["Participants", pool.participants],
+                          ] as const
+                        ).map(([label, value]) => (
+                          <div key={label} className="min-w-0">
+                            <dt className="truncate text-muted-foreground">{label}</dt>
+                            <dd className="truncate">{value ?? "—"}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="text-support mt-3 text-muted-foreground">
+                Selecting a pool leads into S Deploy for a single position, or M Deploy to apply one
+                strategy across several pools — both still to come.
+              </p>
             </Panel>
           </section>
 

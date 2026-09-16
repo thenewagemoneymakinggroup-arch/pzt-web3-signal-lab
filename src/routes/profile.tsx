@@ -13,6 +13,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useWallet } from "@/components/wallet/wallet-context";
+import { AcademyLeaderboard } from "@/components/academy/AcademyLeaderboard";
+import { LearnerProgressPanel } from "@/components/academy/LearnerProgressPanel";
 
 export const Route = createFileRoute("/profile")({
   head: () => ({
@@ -146,12 +148,15 @@ function ProfilePage() {
         </section>
       </div>
 
-      <div className="grid min-w-0 grid-cols-1 gap-[var(--space-section)] md:grid-cols-2 xl:grid-cols-4">
+      <LearnerProgressPanel />
+
+      <AcademyLeaderboard />
+
+      <div className="grid min-w-0 grid-cols-1 gap-[var(--space-section)] md:grid-cols-3">
         {(
           [
             ["Security", "Sessions, devices, 2FA and recovery."],
             ["Referrals", "Referral records come from the backend ledger."],
-            ["Learning progress", "Academy progress, badges and certificates."],
             ["Account statistics", "Recorded activity only; never estimated."],
           ] as const
         ).map(([title, note]) => (

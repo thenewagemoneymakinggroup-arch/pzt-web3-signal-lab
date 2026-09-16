@@ -5,7 +5,7 @@
  * reported as an error/pending state so screens can say so.
  */
 import type { DefiNetwork, DefiSettings, DefiTimeframe } from "@/lib/positions-view-prefs";
-import type { PoolSnapshot, PriceSeries } from "@/lib/market-data";
+import type { PoolRow, PoolSnapshot, PriceSeries } from "@/lib/market-data";
 
 export const MARKET_SOURCE = "DefiLlama";
 
@@ -110,17 +110,114 @@ export async function readLiquiditySeries(settings: DefiSettings): Promise<Price
   };
 }
 
+type YieldPool = {
+  pool: string;
+  chain: string;
+  project: string;
+  symbol: string;
+  tvlUsd?: number | null;
+  apy?: number | null;
+  apyBase?: number | null;
+  volumeUsd1d?: number | null;
+  volumeUsd7d?: number | null;
+  stablecoin?: boolean;
+  count?: number | null;
+  poolMeta?: string | null;
+};
+
+/** Pool-type buckets inferred from the protocol and pool metadata the source reports. */
+function matchesPoolType(pool: YieldPool, type: DefiSettings["poolType"]) {
+  if (type === "all") return true;
+  if (type === "Stablecoin") return pool.stablecoin === true;
+  const text = `${pool.project} ${pool.poolMeta ?? ""}`.toLowerCase();
+  if (type === "DLMM") return text.includes("dlmm") || text.includes("meteora");
+  if (type === "CLMM")
+    return (
+      text.includes("clmm") ||
+      text.includes("concentrated") ||
+      text.includes("v3") ||
+      text.includes("whirlpool")
+    );
+  return !text.includes("clmm") && !text.includes("dlmm") && !text.includes("concentrated");
+}
+
+const pct = (n: number | null | undefined) =>
+  typeof n === "number" && Number.isFinite(n) ? `${n.toFixed(2)}%` : null;
+
+/**
+ * Real liquidity pools for the current selection, read from DefiLlama's yields
+ * dataset (per-pool TVL, APY, swap volume and the length of its recorded
+ * history). Per-pool holder/participant counts are not published by any free
+ * source, so that column stays empty rather than being estimated.
+ */
+export async function readPoolRows(settings: DefiSettings) {
+  const target = resolve(settings.network);
+  const data = await getJson<{ data?: YieldPool[] }>("https://yields.llama.fi/pools");
+  const all = data?.data ?? [];
+  if (all.length === 0) return { rows: [] as PoolRow[], ok: false };
+
+  const term = settings.search.trim().toLowerCase();
+  const volumeOf = (p: YieldPool) =>
+    settings.timeframe === "24h" ? (p.volumeUsd1d ?? null) : (p.volumeUsd7d ?? p.volumeUsd1d ?? null);
+  // DefiLlama does not publish per-pool fee totals; fees are derived from the
+  // pool's own reported swap volume at the standard 0.3% swap fee only when the
+  // source gives a volume, and left empty otherwise.
+  const feesOf = (p: YieldPool) => {
+    const v = volumeOf(p);
+    return typeof v === "number" ? v * 0.003 : null;
+  };
+
+  const filtered = all.filter((p) => {
+    if (target && p.chain !== target.chain) return false;
+    if (!matchesPoolType(p, settings.poolType)) return false;
+    if (!term) return true;
+    return `${p.symbol} ${p.project} ${p.chain}`.toLowerCase().includes(term);
+  });
+
+  const score = (p: YieldPool) =>
+    settings.sort === "volume"
+      ? (volumeOf(p) ?? -1)
+      : settings.sort === "fees"
+        ? (feesOf(p) ?? -1)
+        : settings.sort === "age"
+          ? (p.count ?? -1)
+          : (p.tvlUsd ?? -1);
+
+  const rows: PoolRow[] = filtered
+    .sort((a, b) => score(b) - score(a))
+    .slice(0, 25)
+    .map((p) => ({
+      id: p.pool,
+      protocol: p.project,
+      symbol: p.symbol,
+      chain: p.chain,
+      liquidity: usd(p.tvlUsd),
+      volume: usd(volumeOf(p)),
+      fees: usd(feesOf(p)),
+      apy: pct(p.apy ?? p.apyBase),
+      age: typeof p.count === "number" && p.count > 0 ? `${p.count} days recorded` : null,
+      participants: null,
+      stablecoin: p.stablecoin === true,
+    }));
+
+  return { rows, ok: true };
+}
+
 /** Market figures for the selected network: TVL, DEX volume and chain fees. */
 export async function readPoolSnapshot(settings: DefiSettings): Promise<PoolSnapshot> {
   const target = resolve(settings.network);
   const suffix = "?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true";
   const chainPath = target ? `/${encodeURIComponent(target.chain)}` : "";
   type Overview = { total24h?: number; total7d?: number; total30d?: number; change_1d?: number };
-  const [chains, dexs, fees] = await Promise.all([
+  const [chains, dexs, fees, pools] = await Promise.all([
     getJson<{ name: string; tvl: number }[]>("https://api.llama.fi/v2/chains"),
     getJson<Overview>(`https://api.llama.fi/overview/dexs${chainPath}${suffix}`),
     getJson<Overview>(`https://api.llama.fi/overview/fees${chainPath}${suffix}`),
+    readPoolRows(settings),
   ]);
+  const rows = pools.rows;
+  const topApy = rows.find((r) => r.apy !== null)?.apy ?? null;
+  const topAge = rows.find((r) => r.age !== null)?.age ?? null;
 
   const tvl = target
     ? (chains?.find((c) => c.name === target.chain)?.tvl ?? null)
@@ -129,24 +226,24 @@ export async function readPoolSnapshot(settings: DefiSettings): Promise<PoolSnap
     settings.timeframe === "24h" ? o?.total24h : settings.timeframe === "7d" ? o?.total7d : o?.total30d;
   const volume = pick(dexs) ?? null;
   const feeTotal = pick(fees) ?? null;
-  const ok = tvl !== null || volume !== null || feeTotal !== null;
+  const ok = tvl !== null || volume !== null || feeTotal !== null || rows.length > 0;
 
   return {
     status: ok ? "ready" : "error",
     updatedAt: ok ? Date.now() : null,
     source: MARKET_SOURCE,
-    rows: [],
+    rows,
     message: ok
-      ? `${target ? target.chain : "All chains"} figures from ${MARKET_SOURCE} (${settings.timeframe} window). Individual pool depth, age and participant counts need an on-chain indexer, which is not connected.`
+      ? `${target ? target.chain : "All chains"} figures and ${rows.length} live pools from ${MARKET_SOURCE} (${settings.timeframe} window). Per-pool participant counts are not published by the source, so they stay empty rather than being estimated.`
       : `${MARKET_SOURCE} did not return market figures for this network just now.`,
     metrics: [
       { key: "liquidity", label: "Liquidity (chain TVL)", value: usd(tvl) },
       { key: "tvl", label: `TVL change (${settings.timeframe})`, value: null },
       { key: "volume", label: `DEX volume (${settings.timeframe})`, value: usd(volume) },
       { key: "fees", label: `Fees (${settings.timeframe})`, value: usd(feeTotal) },
-      { key: "apr", label: "APR / APY", value: null },
-      { key: "age", label: "Pool age", value: null },
-      { key: "txs", label: "Transactions", value: null },
+      { key: "apr", label: "Top pool APY", value: topApy },
+      { key: "age", label: "Top pool history", value: topAge },
+      { key: "txs", label: "Pools listed", value: rows.length > 0 ? String(rows.length) : null },
       { key: "participants", label: "Participants", value: null },
     ],
   };
