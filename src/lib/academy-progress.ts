@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { listAcademyProgress, recordLessonResult, resetAcademyProgress } from "@/lib/academy.functions";
 import { LESSON_COUNT } from "@/lib/academy/curriculum";
+import { supabase } from "@/integrations/supabase/client";
 
 export type LessonRecord = {
   lessonId: string;
@@ -36,6 +37,18 @@ async function load(force = false) {
   if (state.loaded && !force) return;
   set({ loading: true, error: "" });
   try {
+    // Progress lives on the account, so skip the request entirely when nobody
+    // is signed in rather than letting the protected call fail.
+    const { data: session } = await supabase.auth.getSession();
+    if (!session.session) {
+      set({
+        records: {},
+        loading: false,
+        loaded: true,
+        error: "Sign in to record and keep your lesson results.",
+      });
+      return;
+    }
     const rows = await listAcademyProgress();
     const records: Record<string, LessonRecord> = {};
     for (const row of rows) records[row.lessonId] = row;
