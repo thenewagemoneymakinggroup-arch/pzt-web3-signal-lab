@@ -31,6 +31,12 @@ export function LessonCard({
   const [open, setOpen] = useState(false);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [checked, setChecked] = useState(false);
+  const [showChat, setShowChat] = useState(false);
+  const lessonContext = [
+    `Lesson: ${lesson.title} (${lesson.level})`,
+    lesson.summary,
+    ...lesson.sections.map((section) => `${section.heading}: ${section.body}`),
+  ].join("\n\n");
   const total = lesson.quiz.length;
   const score = lesson.quiz.filter((q) => answers[q.id] === q.answer).length;
   const passed = record?.completed === true;
