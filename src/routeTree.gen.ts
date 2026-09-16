@@ -24,6 +24,7 @@ import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ViewRouteImport } from './routes/view'
 import { Route as ViewsRouteImport } from './routes/views'
 import { Route as AuthenticatedPositionsRouteImport } from './routes/_authenticated/positions'
+import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
@@ -102,6 +103,11 @@ const AuthenticatedPositionsRoute = AuthenticatedPositionsRouteImport.update({
   path: '/positions',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiChatRoute = ApiChatRouteImport.update({
+  id: '/api/chat',
+  path: '/api/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
   id: '/lovable/email/auth/preview',
   path: '/lovable/email/auth/preview',
@@ -134,6 +140,7 @@ export interface FileRoutesByFullPath {
   '/view': typeof ViewRoute
   '/views': typeof ViewsRoute
   '/positions': typeof AuthenticatedPositionsRoute
+  '/api/chat': typeof ApiChatRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -153,6 +160,7 @@ export interface FileRoutesByTo {
   '/view': typeof ViewRoute
   '/views': typeof ViewsRoute
   '/positions': typeof AuthenticatedPositionsRoute
+  '/api/chat': typeof ApiChatRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -174,6 +182,7 @@ export interface FileRoutesById {
   '/view': typeof ViewRoute
   '/views': typeof ViewsRoute
   '/_authenticated/positions': typeof AuthenticatedPositionsRoute
+  '/api/chat': typeof ApiChatRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -195,6 +204,7 @@ export interface FileRouteTypes {
     | '/view'
     | '/views'
     | '/positions'
+    | '/api/chat'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
@@ -214,6 +224,7 @@ export interface FileRouteTypes {
     | '/view'
     | '/views'
     | '/positions'
+    | '/api/chat'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
@@ -234,6 +245,7 @@ export interface FileRouteTypes {
     | '/view'
     | '/views'
     | '/_authenticated/positions'
+    | '/api/chat'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
@@ -254,6 +266,7 @@ export interface RootRouteChildren {
   ReportsRoute: typeof ReportsRoute
   ViewRoute: typeof ViewRoute
   ViewsRoute: typeof ViewsRoute
+  ApiChatRoute: typeof ApiChatRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
@@ -366,6 +379,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPositionsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/chat': {
+      id: '/api/chat'
+      path: '/api/chat'
+      fullPath: '/api/chat'
+      preLoaderRoute: typeof ApiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/auth/preview': {
       id: '/lovable/email/auth/preview'
       path: '/lovable/email/auth/preview'
@@ -416,6 +436,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReportsRoute: ReportsRoute,
   ViewRoute: ViewRoute,
   ViewsRoute: ViewsRoute,
+  ApiChatRoute: ApiChatRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
