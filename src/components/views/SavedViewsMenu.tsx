@@ -23,6 +23,7 @@ import { SavedViewEditDialog } from "@/components/views/SavedViewEditDialog";
 import { ShareViewDialog } from "@/components/views/ShareViewDialog";
 import { ViewHistoryDialog, type HistoryEntry } from "@/components/views/ViewHistoryDialog";
 import { listSharedWithMe, notifyViewUpdated } from "@/lib/saved-view-sharing.functions";
+import { hasSession } from "@/lib/session";
 import { recordViewApplied } from "@/lib/saved-view-history.functions";
 import { buildShareLink } from "@/lib/view-share-link";
 import {
@@ -72,6 +73,8 @@ export function SavedViewsMenu({ surface }: { surface: string }) {
     let cancelled = false;
     (async () => {
       try {
+        // Shared views belong to an account; skip the call when signed out.
+        if (!(await hasSession())) return;
         const rows = await loadShared();
         if (cancelled) return;
         setShared(

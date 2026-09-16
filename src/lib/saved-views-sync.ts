@@ -8,6 +8,7 @@ import {
   type PositionsViewPrefs,
   type SavedView,
 } from "@/lib/positions-view-prefs";
+import { hasSession } from "@/lib/session";
 
 type Setter = React.Dispatch<React.SetStateAction<PositionsViewPrefs>>;
 
@@ -60,6 +61,8 @@ export function useSavedViewsSync(
     let cancelled = false;
     (async () => {
       try {
+        // Saved views live on the account; skip the call when signed out.
+        if (!(await hasSession())) return;
         const rows = await load();
         if (cancelled) return;
         const remote = rows.map(fromRow).filter((v): v is SavedView => v !== null);
@@ -104,7 +107,8 @@ export function useSavedViewsSync(
     if (!enabled || !hydrated || !loadedRef.current) return;
     if (!prefs.savedViews.every((v) => isUuid(v.id))) return;
     if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => {
+    timerRef.current = setTimeout(async () => {
+      if (!(await hasSession())) return;
       push({
         data: {
           views: prefs.savedViews.map((view) => ({
