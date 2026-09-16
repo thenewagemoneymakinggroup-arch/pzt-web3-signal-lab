@@ -1,0 +1,1 @@
+REVOKE EXECUTE ON FUNCTION public.academy_leaderboard() FROM anon;

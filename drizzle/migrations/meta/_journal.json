@@ -29,6 +29,13 @@
       "when": 1789600375562,
       "tag": "0003_grant_academy_leaderboard_readonly_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1789600386075,
+      "tag": "0004_revoke_academy_leaderboard_anon",
+      "breakpoints": true
     }
   ]
 }
