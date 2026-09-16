@@ -46,7 +46,8 @@ export function useAiAppContext() {
     };
   }, []);
 
-  const defi = prefs.defi;
+  const activeView = prefs.savedViews.find((v) => v.id === prefs.activeViewId);
+  const defi = activeView?.defi ?? DEFAULT_DEFI;
   const series = getPriceSeries(defi);
   const pool = getPoolSnapshot(defi);
 
