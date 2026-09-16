@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, MessageSquare } from "lucide-react";
+import { PztAiChat } from "@/components/ai/PztAiChat";
 import { Panel } from "@/components/common/panels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
