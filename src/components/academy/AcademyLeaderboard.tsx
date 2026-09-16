@@ -92,7 +92,8 @@ export function AcademyLeaderboard() {
       setEmail("");
       setNote("");
       await refresh();
-      if (result.emailed) toast.success(`Invitation sent to ${result ? email.trim() : ""}`);
+      const recipient = email.trim();
+      if (result.emailed) toast.success(`Invitation sent to ${recipient}`);
       else
         toast.message("Learner invited — the email could not be delivered yet", {
           description: "Sending starts once your sender domain finishes verifying.",
