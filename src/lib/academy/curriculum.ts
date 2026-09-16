@@ -4,6 +4,13 @@
  * lesson content is generated or invented at runtime.
  */
 
+import {
+  DEFAULT_DEFI,
+  DEFAULT_REPORT,
+  type DefiSettings,
+  type ReportSettings,
+} from "@/lib/positions-view-prefs";
+
 export type LessonLevel = "beginner" | "intermediate" | "advanced";
 
 export type QuizQuestion = {
@@ -15,6 +22,20 @@ export type QuizQuestion = {
   explanation: string;
 };
 
+/**
+ * Optional practice setup for a lesson: applying it creates (or reapplies) a
+ * saved view so the learner can look at Positions, Discover → DeFi and Reports
+ * with exactly the filters the lesson talks about.
+ */
+export type LessonPractice = {
+  /** Short explanation of what the view shows. */
+  note: string;
+  statusFilter: "all" | "open" | "closed";
+  search: string;
+  defi: DefiSettings;
+  report: ReportSettings;
+};
+
 export type Lesson = {
   id: string;
   title: string;
@@ -24,6 +45,8 @@ export type Lesson = {
   /** Reading sections, in order. */
   sections: { heading: string; body: string }[];
   quiz: QuizQuestion[];
+  /** Practice view for this lesson, when one is useful. */
+  practice?: LessonPractice;
 };
 
 export type Module = {
