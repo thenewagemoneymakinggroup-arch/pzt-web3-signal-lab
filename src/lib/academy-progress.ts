@@ -55,8 +55,12 @@ async function load(force = false) {
  */
 export function useAcademyProgress() {
   const [snapshot, setSnapshot] = useState(state);
+  // Server-rendered markup cannot know the signed-in user's progress, so the
+  // first client render must match it exactly before any state is shown.
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
+    setHydrated(true);
     const listener = () => setSnapshot(state);
     listeners.add(listener);
     setSnapshot(state);
@@ -108,12 +112,15 @@ export function useAcademyProgress() {
     }
   }, []);
 
-  const completedCount = Object.values(snapshot.records).filter((r) => r.completed).length;
+  const completedCount = hydrated
+    ? Object.values(snapshot.records).filter((r) => r.completed).length
+    : 0;
 
   return {
-    records: snapshot.records,
-    loading: snapshot.loading,
-    error: snapshot.error,
+    records: hydrated ? snapshot.records : {},
+    hydrated,
+    loading: !hydrated || snapshot.loading,
+    error: hydrated ? snapshot.error : "",
     completedCount,
     lessonCount: LESSON_COUNT,
     percent: LESSON_COUNT === 0 ? 0 : Math.round((completedCount / LESSON_COUNT) * 100),
