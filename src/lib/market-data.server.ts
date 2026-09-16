@@ -10,13 +10,16 @@ import type { PoolRow, PoolSnapshot, PriceSeries } from "@/lib/market-data";
 export const MARKET_SOURCE = "DefiLlama";
 
 /** DefiLlama chain names and native-token ids per app network. */
-const CHAINS: Record<Exclude<DefiNetwork, "all">, { chain: string; coin: string; symbol: string }> = {
-  Solana: { chain: "Solana", coin: "coingecko:solana", symbol: "SOL" },
-  "BNB Smart Chain": { chain: "BSC", coin: "coingecko:binancecoin", symbol: "BNB" },
-  Base: { chain: "Base", coin: "coingecko:ethereum", symbol: "ETH" },
-  Arbitrum: { chain: "Arbitrum", coin: "coingecko:ethereum", symbol: "ETH" },
-  Sui: { chain: "Sui", coin: "coingecko:sui", symbol: "SUI" },
-  Polygon: { chain: "Polygon", coin: "coingecko:matic-network", symbol: "POL" },
+const CHAINS: Record<
+  Exclude<DefiNetwork, "all">,
+  { chain: string; coin: string; symbol: string; gt: string }
+> = {
+  Solana: { chain: "Solana", coin: "coingecko:solana", symbol: "SOL", gt: "solana" },
+  "BNB Smart Chain": { chain: "BSC", coin: "coingecko:binancecoin", symbol: "BNB", gt: "bsc" },
+  Base: { chain: "Base", coin: "coingecko:ethereum", symbol: "ETH", gt: "base" },
+  Arbitrum: { chain: "Arbitrum", coin: "coingecko:ethereum", symbol: "ETH", gt: "arbitrum" },
+  Sui: { chain: "Sui", coin: "coingecko:sui", symbol: "SUI", gt: "sui-network" },
+  Polygon: { chain: "Polygon", coin: "coingecko:matic-network", symbol: "POL", gt: "polygon_pos" },
 };
 
 const SPAN: Record<DefiTimeframe, { span: number; period: string; days: number }> = {
@@ -27,7 +30,7 @@ const SPAN: Record<DefiTimeframe, { span: number; period: string; days: number }
 
 type CacheEntry = { at: number; value: unknown };
 const cache = new Map<string, CacheEntry>();
-const TTL_MS = 5 * 60 * 1000;
+const TTL_MS = 60 * 1000;
 
 async function getJson<T>(url: string): Promise<T | null> {
   const hit = cache.get(url);
