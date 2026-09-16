@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageContainer } from "@/components/layout/AppShell";
+import { PztAiChat } from "@/components/ai/PztAiChat";
 import { SavedViewsMenu } from "@/components/views/SavedViewsMenu";
 import {
   EmptyState,
