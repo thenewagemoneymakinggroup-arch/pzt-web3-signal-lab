@@ -5,6 +5,7 @@ import { EmptyState, Panel, PlaceholderBlock, SectionHeader } from "@/components
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LessonCard } from "@/components/academy/LessonCard";
+import { AcademyLeaderboard } from "@/components/academy/AcademyLeaderboard";
 import { CURRICULUM, findLesson } from "@/lib/academy/curriculum";
 import { useAcademyProgress } from "@/lib/academy-progress";
 import { useLessonViews } from "@/lib/academy/lesson-views";
@@ -149,6 +150,8 @@ function AcademyPage() {
           </div>
         </section>
       ))}
+
+      <AcademyLeaderboard />
 
       <div className="grid min-w-0 grid-cols-1 gap-[var(--space-section)] lg:grid-cols-2">
         <section aria-labelledby="mentor" className="min-w-0">
