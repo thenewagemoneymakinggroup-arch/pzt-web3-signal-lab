@@ -16,10 +16,15 @@ export function LessonCard({
   lesson,
   record,
   onResult,
+  onApplyView,
+  viewApplied = false,
 }: {
   lesson: Lesson;
   record: LessonRecord | undefined;
   onResult: (score: number, total: number, passed: boolean) => void;
+  /** Applies this lesson's practice view across Positions, Discover and Reports. */
+  onApplyView?: (() => void) | undefined;
+  viewApplied?: boolean | undefined;
 }) {
   const bodyId = useId();
   const [open, setOpen] = useState(false);
@@ -72,6 +77,23 @@ export function LessonCard({
       </h3>
 
       <div id={bodyId} hidden={!open} className="mt-4 min-w-0">
+        {lesson.practice && onApplyView ? (
+          <div className="mb-4 flex min-w-0 flex-wrap items-center gap-3 rounded-lg border border-gold/30 bg-elevated/40 p-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-label text-gold">Practice view</p>
+              <p className="text-support mt-1 text-muted-foreground">{lesson.practice.note}</p>
+            </div>
+            <Button
+              size="sm"
+              variant={viewApplied ? "secondary" : "outline"}
+              aria-label={`Apply the practice view for ${lesson.title} on Positions, Discover and Reports`}
+              onClick={onApplyView}
+            >
+              {viewApplied ? <Check aria-hidden className="size-4" /> : null}
+              {viewApplied ? "View applied" : "Apply as view"}
+            </Button>
+          </div>
+        ) : null}
         <div className="grid gap-4">
           {lesson.sections.map((section) => (
             <section key={section.heading} className="min-w-0">

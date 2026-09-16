@@ -4,6 +4,13 @@
  * lesson content is generated or invented at runtime.
  */
 
+import {
+  DEFAULT_DEFI,
+  DEFAULT_REPORT,
+  type DefiSettings,
+  type ReportSettings,
+} from "@/lib/positions-view-prefs";
+
 export type LessonLevel = "beginner" | "intermediate" | "advanced";
 
 export type QuizQuestion = {
@@ -15,6 +22,20 @@ export type QuizQuestion = {
   explanation: string;
 };
 
+/**
+ * Optional practice setup for a lesson: applying it creates (or reapplies) a
+ * saved view so the learner can look at Positions, Discover → DeFi and Reports
+ * with exactly the filters the lesson talks about.
+ */
+export type LessonPractice = {
+  /** Short explanation of what the view shows. */
+  note: string;
+  statusFilter: "all" | "open" | "closed";
+  search: string;
+  defi: DefiSettings;
+  report: ReportSettings;
+};
+
 export type Lesson = {
   id: string;
   title: string;
@@ -24,6 +45,8 @@ export type Lesson = {
   /** Reading sections, in order. */
   sections: { heading: string; body: string }[];
   quiz: QuizQuestion[];
+  /** Practice view for this lesson, when one is useful. */
+  practice?: LessonPractice;
 };
 
 export type Module = {
@@ -215,6 +238,132 @@ export const CURRICULUM: Module[] = [
           },
         ],
       },
+      {
+        id: "defi-charts",
+        title: "Reading the DeFi charts",
+        level: "beginner",
+        minutes: 8,
+        summary:
+          "How to read the price and liquidity charts on Discover → DeFi, including what an empty chart and a data status label mean.",
+        sections: [
+          {
+            heading: "Timeframe changes the story",
+            body: "The same pool looks calm over 30 days and violent over 24 hours, or the reverse. Choose the timeframe that matches how long you intend to hold, then check the others before concluding anything.",
+          },
+          {
+            heading: "An empty chart is information",
+            body: "In this app a chart never draws a line it cannot source. When no provider is connected the chart frame stays empty and says so. That is deliberate: a flat line would look like a stable market, which would be a fabricated claim.",
+          },
+          {
+            heading: "Status and timestamp before shape",
+            body: "Every chart carries a data status — not connected, live, stale or error — and the time of the newest point. Read those two first. A beautiful shape built on stale data is worse than no chart, because it invites confidence.",
+          },
+          {
+            heading: "Price and liquidity together",
+            body: "Price alone hides whether anyone could transact at it. Compare the price chart with the liquidity chart: price moving while liquidity falls means the market is getting harder to enter and leave, not easier.",
+          },
+        ],
+        quiz: [
+          {
+            id: "defi-charts-q1",
+            question: "A DeFi chart shows no line and the label “Data source not connected”. This means:",
+            options: [
+              "The market was completely flat over the period",
+              "No provider is connected, so there is nothing to plot",
+              "Liquidity fell to zero",
+            ],
+            answer: 1,
+            explanation:
+              "Empty means unavailable. A flat line would be a fabricated claim about the market, so it is never drawn.",
+          },
+          {
+            id: "defi-charts-q2",
+            question: "Which pair of details should you read before interpreting a chart's shape?",
+            options: [
+              "Data status and timestamp",
+              "Chart colour and axis labels",
+              "The number of pools listed",
+            ],
+            answer: 0,
+            explanation:
+              "A shape is only meaningful if the underlying data is current and actually connected.",
+          },
+          {
+            id: "defi-charts-q3",
+            question: "Price rises while the liquidity chart falls. The market is:",
+            options: ["Easier to trade", "Harder to enter and exit", "Unchanged in tradability"],
+            answer: 1,
+            explanation: "Falling liquidity means less size can transact near the quoted price.",
+          },
+        ],
+      },
+      {
+        id: "defi-market-data",
+        title: "Pool metrics and market data",
+        level: "intermediate",
+        minutes: 10,
+        summary:
+          "What liquidity, TVL, volume, fees, APR, pool age and participant counts each tell you — and what a dash means.",
+        sections: [
+          {
+            heading: "A dash is not a zero",
+            body: "In the pool metrics block an em dash means no connected source can supply that figure. A zero would be a measurement. Confusing the two is how people conclude a pool has no fees when in fact nothing has been measured.",
+          },
+          {
+            heading: "TVL, liquidity and volume are different",
+            body: "TVL is the total value deposited. Usable liquidity is the part sitting close to the current price — in concentrated pools these can differ enormously. Volume is what actually traded through the pool over the timeframe.",
+          },
+          {
+            heading: "APR and APY are projections",
+            body: "Pool yield figures are extrapolations from recent fees. They assume volume, price range and your position all stay as they are, which they will not. Treat them as a description of the recent past, never as an expected return.",
+          },
+          {
+            heading: "Age and participants describe fragility",
+            body: "A very new pool with few participants can look excellent on fees and collapse on a single withdrawal. Age and participant count say how much of the recent data is likely to survive contact with the next large trade.",
+          },
+          {
+            heading: "Ordering is a question, not an answer",
+            body: "Sorting by liquidity, volume, fees or age asks a specific question. Sorting by fees alone reliably surfaces the pools with the greatest divergence risk, so read the other metrics before acting on any ordering.",
+          },
+        ],
+        quiz: [
+          {
+            id: "defi-market-data-q1",
+            question: "A pool metric shows “—”. That means:",
+            options: [
+              "The measured value is zero",
+              "No connected source can supply the figure",
+              "The pool is closed",
+            ],
+            answer: 1,
+            explanation: "A dash marks missing data; a zero would be an actual measurement.",
+          },
+          {
+            id: "defi-market-data-q2",
+            question: "In a concentrated pool, high TVL guarantees:",
+            options: [
+              "Deep liquidity at the current price",
+              "Nothing about liquidity near the current price",
+              "A high APR",
+            ],
+            answer: 1,
+            explanation:
+              "Concentrated liquidity may sit in bands far from the current price, so TVL and usable depth diverge.",
+          },
+          {
+            id: "defi-market-data-q3",
+            question: "A quoted pool APR should be understood as:",
+            options: [
+              "A projection from recent fees",
+              "A contractual rate",
+              "A guaranteed yearly return",
+            ],
+            answer: 0,
+            explanation:
+              "It extrapolates recent fee income under assumptions that will change; it is not promised or guaranteed.",
+          },
+        ],
+      },
     ],
   },
   {
@@ -359,6 +508,85 @@ export const CURRICULUM: Module[] = [
     ],
   },
 ];
+
+
+/**
+ * Practice views per lesson. Applying one creates (or reapplies) a saved view so
+ * Positions, Discover → DeFi and Reports all show the situation the lesson
+ * describes, with the usual applied indicator.
+ */
+const PRACTICE: Record<string, LessonPractice> = {
+  "foundations-assets": {
+    note: "All positions, ordered as saved, with the report set to net exposure over 7 days.",
+    statusFilter: "all",
+    search: "",
+    defi: { ...DEFAULT_DEFI, timeframe: "7d" },
+    report: { ...DEFAULT_REPORT, metric: "exposure", timeframe: "7d", chart: "line" },
+  },
+  "foundations-orders": {
+    note: "Open positions only, with stablecoin pools and liquidity ordering, so depth is the focus.",
+    statusFilter: "open",
+    search: "",
+    defi: { ...DEFAULT_DEFI, poolType: "Stablecoin", sort: "liquidity", timeframe: "24h" },
+    report: { ...DEFAULT_REPORT, metric: "volume", timeframe: "24h", chart: "bars" },
+  },
+  "defi-amm": {
+    note: "AMM pools ordered by volume over 24 hours — where swap fees are actually generated.",
+    statusFilter: "all",
+    search: "",
+    defi: { ...DEFAULT_DEFI, poolType: "AMM", sort: "volume", timeframe: "24h" },
+    report: { ...DEFAULT_REPORT, metric: "volume", timeframe: "24h", chart: "bars" },
+  },
+  "defi-il": {
+    note: "Concentrated (CLMM) pools ordered by fees over 30 days — fee income against divergence.",
+    statusFilter: "open",
+    search: "",
+    defi: { ...DEFAULT_DEFI, poolType: "CLMM", sort: "fees", timeframe: "30d" },
+    report: { ...DEFAULT_REPORT, metric: "pnl", timeframe: "30d", chart: "area" },
+  },
+  "defi-charts": {
+    note: "A 7-day chart view across all networks, for comparing price against liquidity.",
+    statusFilter: "all",
+    search: "",
+    defi: { ...DEFAULT_DEFI, timeframe: "7d", sort: "liquidity" },
+    report: { ...DEFAULT_REPORT, metric: "exposure", timeframe: "7d", chart: "area" },
+  },
+  "defi-market-data": {
+    note: "Pools ordered by pool age over 30 days, so metric reliability is visible.",
+    statusFilter: "all",
+    search: "",
+    defi: { ...DEFAULT_DEFI, sort: "age", timeframe: "30d" },
+    report: { ...DEFAULT_REPORT, metric: "volume", timeframe: "30d", chart: "line" },
+  },
+  "risk-sizing": {
+    note: "Open positions only with a 30-day profit and loss report — sizing and drawdown.",
+    statusFilter: "open",
+    search: "",
+    defi: { ...DEFAULT_DEFI, timeframe: "30d" },
+    report: { ...DEFAULT_REPORT, metric: "pnl", timeframe: "30d", chart: "line" },
+  },
+  "risk-onchain": {
+    note: "All positions across all networks, for reviewing exposure by protocol and approval.",
+    statusFilter: "all",
+    search: "",
+    defi: { ...DEFAULT_DEFI, sort: "age" },
+    report: { ...DEFAULT_REPORT, metric: "exposure", chart: "bars" },
+  },
+  "ai-layers": {
+    note: "All positions with a 24-hour view, where data status and staleness matter most.",
+    statusFilter: "all",
+    search: "",
+    defi: { ...DEFAULT_DEFI, timeframe: "24h" },
+    report: { ...DEFAULT_REPORT, metric: "pnl", timeframe: "24h", chart: "area" },
+  },
+};
+
+for (const module of CURRICULUM) {
+  for (const lesson of module.lessons) {
+    const setup = PRACTICE[lesson.id];
+    if (setup) lesson.practice = setup;
+  }
+}
 
 export const ALL_LESSONS: Lesson[] = CURRICULUM.flatMap((module) => module.lessons);
 
