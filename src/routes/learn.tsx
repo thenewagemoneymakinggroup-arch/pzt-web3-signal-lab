@@ -157,6 +157,8 @@ function LearnPage() {
         </Panel>
       </section>
 
+      <AcademyInviteInbox />
+
       <LearnerProgressPanel />
 
       {CURRICULUM.map((module) => (
