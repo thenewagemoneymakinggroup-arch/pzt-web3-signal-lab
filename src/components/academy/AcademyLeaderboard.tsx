@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Mail, Trash2, Trophy } from "lucide-react";
 import { toast } from "sonner";
-import { EmptyState, Panel, SectionHeader } from "@/components/common/panels";
+import { EmptyState, Panel, SectionHeader, StatusDot } from "@/components/common/panels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -135,7 +135,17 @@ export function AcademyLeaderboard() {
         <SectionHeader
           id="leaderboard"
           title="Leaderboard"
-          description="Ranked on lessons passed, then total assessment score. Only recorded results appear — names are shortened for privacy."
+          description="Ranked on lessons passed, then total assessment score. Updates on its own as results are recorded — only recorded results appear and names are shortened for privacy."
+          action={
+            <StatusDot
+              tone={state === "ready" ? "positive" : "muted"}
+              label={
+                state === "ready" && updatedAt
+                  ? `Live · updated ${timeLabel(updatedAt)}`
+                  : "Live scores"
+              }
+            />
+          }
         />
         <Panel as="div" className="mt-4 min-w-0">
           {state === "loading" ? (
