@@ -222,6 +222,8 @@ function DiscoverPage() {
         </TabsContent>
 
         <TabsContent value="defi" className="mt-6 flex flex-col gap-[var(--space-section)]">
+          <DefiDashboard />
+
           <section aria-labelledby="defi-controls" className="min-w-0">
             <SectionHeader
               id="defi-controls"
