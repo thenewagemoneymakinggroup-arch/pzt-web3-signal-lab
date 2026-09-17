@@ -109,6 +109,12 @@ export function useAcademyProgress() {
       });
       markProgressSaving();
       try {
+        const { data: session } = await supabase.auth.getSession();
+        if (!session.session) {
+          markProgressSaveError();
+          set({ error: "Sign in to record and keep your lesson results." });
+          return false;
+        }
         await recordLessonResult({
           data: { lessonId, score: bestScore, total, completed: nextCompleted },
         });
@@ -125,6 +131,11 @@ export function useAcademyProgress() {
 
   const reset = useCallback(async () => {
     try {
+      const { data: session } = await supabase.auth.getSession();
+      if (!session.session) {
+        set({ error: "Sign in to record and keep your lesson results." });
+        return false;
+      }
       await resetAcademyProgress();
       set({ records: {}, error: "" });
       resetAcademyActivity();
