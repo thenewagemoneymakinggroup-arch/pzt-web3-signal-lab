@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { isPassing, type Lesson } from "@/lib/academy/curriculum";
 import type { LessonRecord } from "@/lib/academy-progress";
 import { cn } from "@/lib/utils";
+import { markLessonOpen, markQuizAnswered, markQuizSubmitted } from "@/lib/academy-activity";
 
 /**
  * One lesson: reading sections plus its assessment. Answers are checked in the
@@ -44,7 +45,9 @@ export function LessonCard({
 
   const submit = () => {
     setChecked(true);
-    onResult(score, total, isPassing(score, total));
+    const resultPassed = isPassing(score, total);
+    markQuizSubmitted(lesson.id, lesson.title, score, total, resultPassed);
+    onResult(score, total, resultPassed);
   };
 
   return (
@@ -54,7 +57,11 @@ export function LessonCard({
           type="button"
           aria-expanded={open}
           aria-controls={bodyId}
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => {
+            const nextOpen = !open;
+            setOpen(nextOpen);
+            markLessonOpen(lesson.id, lesson.title, total, nextOpen);
+          }}
           className="flex w-full min-w-0 items-start gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
         >
           <ChevronDown
@@ -144,7 +151,14 @@ export function LessonCard({
                         checked={chosen === optionIndex}
                         onChange={() => {
                           setChecked(false);
-                          setAnswers((prev) => ({ ...prev, [question.id]: optionIndex }));
+                          const next = { ...answers, [question.id]: optionIndex };
+                          setAnswers(next);
+                          markQuizAnswered(
+                            lesson.id,
+                            lesson.title,
+                            lesson.quiz.filter((item) => next[item.id] !== undefined).length,
+                            total,
+                          );
                         }}
                         className="mt-1 size-4 shrink-0 accent-[var(--gold,#D4AF37)]"
                       />

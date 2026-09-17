@@ -24,6 +24,7 @@ import { ALL_LESSONS, findLesson } from "@/lib/academy/curriculum";
 import { useLessonViews } from "@/lib/academy/lesson-views";
 import { buildShareLink } from "@/lib/view-share-link";
 import { hasSession } from "@/lib/session";
+import { useAcademyActivity } from "@/lib/academy-activity";
 
 type Standing = Awaited<ReturnType<typeof academyLeaderboard>>[number];
 type Invite = Awaited<ReturnType<typeof listAcademyInvites>>[number];
@@ -43,6 +44,7 @@ export function AcademyLeaderboard() {
   const sendInvite = useServerFn(inviteLearner);
   const removeInvite = useServerFn(revokeAcademyInvite);
   const lessonViews = useLessonViews();
+  const academyActivity = useAcademyActivity();
 
   const [standings, setStandings] = useState<Standing[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
@@ -69,7 +71,7 @@ export function AcademyLeaderboard() {
 
   useEffect(() => {
     void refresh();
-  }, [refresh]);
+  }, [refresh, academyActivity.revision]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
