@@ -95,7 +95,7 @@ export function getPoolSnapshot(settings: DefiSettings): PoolSnapshot {
 }
 
 /** How often an open DeFi screen re-reads the live feed. */
-const REFRESH_MS = 2 * 60 * 1000;
+const REFRESH_MS = 60 * 1000;
 
 export const feedLabel: Record<FeedStatus, string> = {
   pending: "Data source not connected",
