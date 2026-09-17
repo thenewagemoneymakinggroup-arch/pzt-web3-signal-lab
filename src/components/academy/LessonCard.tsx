@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { Check, ChevronDown, MessageSquare } from "lucide-react";
 import { PztAiChat } from "@/components/ai/PztAiChat";
 import { Panel } from "@/components/common/panels";
+import { LessonLiveFigures } from "@/components/academy/LessonLiveFigures";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { isPassing, type Lesson } from "@/lib/academy/curriculum";
@@ -118,6 +119,8 @@ export function LessonCard({
             </section>
           ))}
         </div>
+
+        {lesson.practice ? <LessonLiveFigures practice={lesson.practice} /> : null}
 
         <form
           className="mt-6 grid gap-4 rounded-lg border border-border bg-elevated/40 p-4"
