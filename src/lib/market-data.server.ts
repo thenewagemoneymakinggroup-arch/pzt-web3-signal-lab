@@ -373,3 +373,109 @@ export async function readPoolSnapshot(settings: DefiSettings): Promise<PoolSnap
     ],
   };
 }
+
+/* ------------------------------------------------------------------ */
+/* Cross-network overview: one row per supported network, all figures  */
+/* read from the connected provider. Alerts are derived from those     */
+/* same figures — never from an estimate or a prediction.              */
+/* ------------------------------------------------------------------ */
+
+export type NetworkOverviewRow = {
+  network: string;
+  chain: string;
+  symbol: string;
+  price: string | null;
+  liquidity: string | null;
+  liquidityChange7d: string | null;
+  volume24h: string | null;
+  fees24h: string | null;
+  history: { t: number; value: number }[];
+  /** Plain-language notes derived from the figures above; empty when nothing stands out. */
+  alerts: string[];
+};
+
+export type NetworkOverview = {
+  status: "ready" | "error";
+  source: string;
+  updatedAt: number | null;
+  rows: NetworkOverviewRow[];
+  message: string;
+};
+
+async function readNetworkRow(
+  network: Exclude<DefiNetwork, "all">,
+): Promise<NetworkOverviewRow | null> {
+  const target = CHAINS[network];
+  const [tvlRows, dexs, fees, prices] = await Promise.all([
+    getJson<{ date: number; tvl: number }[]>(
+      `https://api.llama.fi/v2/historicalChainTvl/${encodeURIComponent(target.chain)}`,
+    ),
+    getJson<{ total24h?: number }>(
+      `https://api.llama.fi/overview/dexs/${encodeURIComponent(target.chain)}?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true`,
+    ),
+    getJson<{ total24h?: number }>(
+      `https://api.llama.fi/overview/fees/${encodeURIComponent(target.chain)}?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true`,
+    ),
+    getJson<{ coins?: Record<string, { price?: number }> }>(
+      `https://coins.llama.fi/prices/current/${target.coin}`,
+    ),
+  ]);
+
+  const history = (tvlRows ?? []).slice(-30).map((r) => ({ t: r.date * 1000, value: r.tvl }));
+  if (history.length === 0) return null;
+
+  const latest = history[history.length - 1]!.value;
+  const weekAgo = history.length >= 8 ? history[history.length - 8]!.value : null;
+  const changePct = weekAgo && weekAgo > 0 ? ((latest - weekAgo) / weekAgo) * 100 : null;
+  const volume = typeof dexs?.total24h === "number" ? dexs.total24h : null;
+
+  const alerts: string[] = [];
+  if (typeof changePct === "number" && changePct <= -5)
+    alerts.push(`Liquidity down ${Math.abs(changePct).toFixed(1)}% over 7 days`);
+  if (typeof changePct === "number" && changePct >= 5)
+    alerts.push(`Liquidity up ${changePct.toFixed(1)}% over 7 days`);
+  if (volume !== null && latest > 0 && volume / latest >= 0.5)
+    alerts.push(
+      `24h swap volume is ${(volume / latest).toFixed(2)}× the chain's liquidity — unusually busy`,
+    );
+
+  return {
+    network,
+    chain: target.chain,
+    symbol: target.symbol,
+    price: (() => {
+      const p = prices?.coins?.[target.coin]?.price;
+      return typeof p === "number" ? `$${p.toLocaleString("en-US", { maximumFractionDigits: 4 })}` : null;
+    })(),
+    liquidity: usd(latest),
+    liquidityChange7d: typeof changePct === "number" ? `${changePct >= 0 ? "+" : ""}${changePct.toFixed(1)}%` : null,
+    volume24h: usd(volume),
+    fees24h: usd(typeof fees?.total24h === "number" ? fees.total24h : null),
+    history,
+    alerts,
+  };
+}
+
+/** One row per supported network, read live from the connected provider. */
+export async function readNetworkOverview(): Promise<NetworkOverview> {
+  const networks = Object.keys(CHAINS) as Exclude<DefiNetwork, "all">[];
+  const rows = (await Promise.all(networks.map((n) => readNetworkRow(n)))).filter(
+    (row): row is NetworkOverviewRow => row !== null,
+  );
+  if (rows.length === 0) {
+    return {
+      status: "error",
+      source: MARKET_SOURCE,
+      updatedAt: null,
+      rows: [],
+      message: `${MARKET_SOURCE} did not return network figures just now.`,
+    };
+  }
+  return {
+    status: "ready",
+    source: MARKET_SOURCE,
+    updatedAt: Date.now(),
+    rows,
+    message: `Live chain liquidity, 24-hour swap volume and fees from ${MARKET_SOURCE}.`,
+  };
+}
