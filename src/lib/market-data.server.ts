@@ -30,7 +30,7 @@ const SPAN: Record<DefiTimeframe, { span: number; period: string; days: number }
 
 type CacheEntry = { at: number; value: unknown };
 const cache = new Map<string, CacheEntry>();
-const TTL_MS = 60 * 1000;
+const TTL_MS = 30 * 1000;
 
 async function getJson<T>(url: string): Promise<T | null> {
   const hit = cache.get(url);

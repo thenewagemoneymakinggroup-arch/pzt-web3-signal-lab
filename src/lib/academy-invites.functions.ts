@@ -91,6 +91,50 @@ export const revokeAcademyInvite = createServerFn({ method: "POST" })
     return { revoked: true };
   });
 
+/**
+ * Invitations addressed to the signed-in learner's own email address. This is the
+ * in-app inbox: it works whether or not the invitation email was delivered.
+ */
+export const listMyAcademyInvites = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const myEmail = ((context.claims as Record<string, unknown>)?.["email"] as string | undefined)
+      ?.toLowerCase()
+      .trim();
+    if (!myEmail) return [];
+    const { data, error } = await context.supabase
+      .from("academy_invites")
+      .select("id, email, lesson_id, lesson_title, share_url, accepted_at, created_at, inviter_id")
+      .eq("email", myEmail)
+      .neq("inviter_id", context.userId)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      lessonId: row.lesson_id,
+      lessonTitle: row.lesson_title,
+      shareUrl: row.share_url,
+      accepted: row.accepted_at !== null,
+      invitedAt: Date.parse(row.created_at),
+    }));
+  });
+
+/** Marks an invitation addressed to the signed-in learner as opened. */
+export const acceptAcademyInvite = createServerFn({ method: "POST" })
+  .inputValidator((data) => z.object({ inviteId: z.string().uuid() }).parse(data))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase
+      .from("academy_invites")
+      .update({ accepted_at: new Date().toISOString() })
+      .eq("id", data.inviteId);
+    if (error) throw new Error(error.message);
+    return { accepted: true };
+  });
+
+
+
 /** Aggregated real quiz results across learners; labels are masked server-side. */
 export const academyLeaderboard = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
