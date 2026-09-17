@@ -151,16 +151,14 @@ export function LessonCard({
                         checked={chosen === optionIndex}
                         onChange={() => {
                           setChecked(false);
-                          setAnswers((prev) => {
-                            const next = { ...prev, [question.id]: optionIndex };
-                            markQuizAnswered(
-                              lesson.id,
-                              lesson.title,
-                              lesson.quiz.filter((item) => next[item.id] !== undefined).length,
-                              total,
-                            );
-                            return next;
-                          });
+                          const next = { ...answers, [question.id]: optionIndex };
+                          setAnswers(next);
+                          markQuizAnswered(
+                            lesson.id,
+                            lesson.title,
+                            lesson.quiz.filter((item) => next[item.id] !== undefined).length,
+                            total,
+                          );
                         }}
                         className="mt-1 size-4 shrink-0 accent-[var(--gold,#D4AF37)]"
                       />
