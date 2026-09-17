@@ -34,6 +34,12 @@ const dateLabel = (ms: number | null) =>
     ? new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" })
     : "—";
 
+/** How often the recorded scores are re-read so ranks stay current. */
+const LIVE_REFRESH_MS = 20_000;
+
+const timeLabel = (ms: number) =>
+  new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+
 /**
  * Leaderboard of recorded assessment results across learners, plus the form that
  * invites a new learner straight into one lesson's practice view.
@@ -53,6 +59,7 @@ export function AcademyLeaderboard() {
   const [lessonId, setLessonId] = useState(ALL_LESSONS[0]?.id ?? "");
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
 
   const refresh = useCallback(async () => {
     if (!(await hasSession())) {
@@ -70,8 +77,23 @@ export function AcademyLeaderboard() {
   }, [loadBoard, loadInvites]);
 
   useEffect(() => {
-    void refresh();
+    void refresh().then(() => setUpdatedAt(Date.now()));
   }, [refresh, academyActivity.revision]);
+
+  // Live score feed: re-reads the recorded results on a short interval so a rank
+  // change by any learner appears without a reload. Paused while the tab is hidden.
+  useEffect(() => {
+    const tick = () => {
+      if (document.visibilityState !== "visible") return;
+      void refresh().then(() => setUpdatedAt(Date.now()));
+    };
+    const timer = window.setInterval(tick, LIVE_REFRESH_MS);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [refresh]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
