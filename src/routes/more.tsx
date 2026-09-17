@@ -41,6 +41,7 @@ const MODULES: [string, string][] = [
 
 const LINKS = [
   { to: "/academy", label: "PZT AI Academy", icon: GraduationCap },
+  { to: "/learn", label: "Learner portal", icon: GraduationCap },
   { to: "/reports", label: "Open reports", icon: BarChart3 },
   { to: "/views", label: "Views dashboard", icon: Bookmark },
 ] as const;

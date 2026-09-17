@@ -16,6 +16,7 @@ import { Route as AccountRouteImport } from './routes/account'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BotRouteImport } from './routes/bot'
 import { Route as DiscoverRouteImport } from './routes/discover'
+import { Route as LearnRouteImport } from './routes/learn'
 import { Route as MoreRouteImport } from './routes/more'
 import { Route as PicksRouteImport } from './routes/picks'
 import { Route as ProfileRouteImport } from './routes/profile'
@@ -61,6 +62,11 @@ const BotRoute = BotRouteImport.update({
 const DiscoverRoute = DiscoverRouteImport.update({
   id: '/discover',
   path: '/discover',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LearnRoute = LearnRouteImport.update({
+  id: '/learn',
+  path: '/learn',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MoreRoute = MoreRouteImport.update({
@@ -132,6 +138,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/bot': typeof BotRoute
   '/discover': typeof DiscoverRoute
+  '/learn': typeof LearnRoute
   '/more': typeof MoreRoute
   '/picks': typeof PicksRoute
   '/profile': typeof ProfileRoute
@@ -152,6 +159,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/bot': typeof BotRoute
   '/discover': typeof DiscoverRoute
+  '/learn': typeof LearnRoute
   '/more': typeof MoreRoute
   '/picks': typeof PicksRoute
   '/profile': typeof ProfileRoute
@@ -174,6 +182,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/bot': typeof BotRoute
   '/discover': typeof DiscoverRoute
+  '/learn': typeof LearnRoute
   '/more': typeof MoreRoute
   '/picks': typeof PicksRoute
   '/profile': typeof ProfileRoute
@@ -196,6 +205,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/bot'
     | '/discover'
+    | '/learn'
     | '/more'
     | '/picks'
     | '/profile'
@@ -216,6 +226,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/bot'
     | '/discover'
+    | '/learn'
     | '/more'
     | '/picks'
     | '/profile'
@@ -237,6 +248,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/bot'
     | '/discover'
+    | '/learn'
     | '/more'
     | '/picks'
     | '/profile'
@@ -259,6 +271,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   BotRoute: typeof BotRoute
   DiscoverRoute: typeof DiscoverRoute
+  LearnRoute: typeof LearnRoute
   MoreRoute: typeof MoreRoute
   PicksRoute: typeof PicksRoute
   ProfileRoute: typeof ProfileRoute
@@ -321,6 +334,13 @@ declare module '@tanstack/react-router' {
       path: '/discover'
       fullPath: '/discover'
       preLoaderRoute: typeof DiscoverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/learn': {
+      id: '/learn'
+      path: '/learn'
+      fullPath: '/learn'
+      preLoaderRoute: typeof LearnRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/more': {
@@ -429,6 +449,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   BotRoute: BotRoute,
   DiscoverRoute: DiscoverRoute,
+  LearnRoute: LearnRoute,
   MoreRoute: MoreRoute,
   PicksRoute: PicksRoute,
   ProfileRoute: ProfileRoute,
