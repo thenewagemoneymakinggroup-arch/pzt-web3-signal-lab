@@ -106,7 +106,6 @@ export const listMyAcademyInvites = createServerFn({ method: "GET" })
       .from("academy_invites")
       .select("id, email, lesson_id, lesson_title, share_url, accepted_at, created_at, inviter_id")
       .eq("email", myEmail)
-      .neq("inviter_id", context.userId)
       .order("created_at", { ascending: false })
       .limit(50);
     if (error) throw new Error(error.message);

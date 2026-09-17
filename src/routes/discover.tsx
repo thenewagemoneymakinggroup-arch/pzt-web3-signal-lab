@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PriceChart } from "@/components/discover/PriceChart";
+import { DefiDashboard } from "@/components/defi/DefiDashboard";
 import { feedLabel, useDefiMarketFeed } from "@/lib/market-data";
 import {
   DEFAULT_DEFI,
@@ -222,6 +223,8 @@ function DiscoverPage() {
         </TabsContent>
 
         <TabsContent value="defi" className="mt-6 flex flex-col gap-[var(--space-section)]">
+          <DefiDashboard />
+
           <section aria-labelledby="defi-controls" className="min-w-0">
             <SectionHeader
               id="defi-controls"

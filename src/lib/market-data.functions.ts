@@ -23,3 +23,12 @@ export const getDefiMarketData = createServerFn({ method: "POST" })
     ]);
     return { price, liquidity, pool };
   });
+
+/**
+ * Cross-network live overview for the DeFi dashboard. Public read: the upstream
+ * provider is a public market API and no user data is involved.
+ */
+export const getNetworkOverview = createServerFn({ method: "GET" }).handler(async () => {
+  const server = await import("@/lib/market-data.server");
+  return server.readNetworkOverview();
+});
