@@ -8,7 +8,9 @@ import { Panel, SectionHeader, StatusDot } from "@/components/common/panels";
 import { Button } from "@/components/ui/button";
 import { AcademyLeaderboard } from "@/components/academy/AcademyLeaderboard";
 import { LearnerProgressPanel } from "@/components/academy/LearnerProgressPanel";
-import { CURRICULUM, ALL_LESSONS } from "@/lib/academy/curriculum";
+import { LessonCard } from "@/components/academy/LessonCard";
+import { CURRICULUM, ALL_LESSONS, findLesson } from "@/lib/academy/curriculum";
+import { useAcademyProgress } from "@/lib/academy-progress";
 import { useLessonViews } from "@/lib/academy/lesson-views";
 
 export const Route = createFileRoute("/learn")({
