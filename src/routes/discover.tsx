@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PriceChart } from "@/components/discover/PriceChart";
+import { DefiDashboard } from "@/components/defi/DefiDashboard";
 import { feedLabel, useDefiMarketFeed } from "@/lib/market-data";
 import {
   DEFAULT_DEFI,
