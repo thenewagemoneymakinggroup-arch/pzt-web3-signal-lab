@@ -14,9 +14,18 @@ export type LessonActivity = {
 type AcademyActivityState = {
   lessons: Record<string, LessonActivity>;
   currentLessonId: string | null;
+  saveStatus: "idle" | "saving" | "saved" | "error";
+  savedAt: number | null;
+  revision: number;
 };
 
-const EMPTY_STATE: AcademyActivityState = { lessons: {}, currentLessonId: null };
+const EMPTY_STATE: AcademyActivityState = {
+  lessons: {},
+  currentLessonId: null,
+  saveStatus: "idle",
+  savedAt: null,
+  revision: 0,
+};
 let state = EMPTY_STATE;
 const listeners = new Set<() => void>();
 
@@ -42,6 +51,7 @@ function updateLesson(
     updatedAt: Date.now(),
   };
   emit({
+    ...state,
     currentLessonId: lessonId,
     lessons: {
       ...state.lessons,
@@ -73,7 +83,24 @@ export function markQuizSubmitted(
 }
 
 export function resetAcademyActivity() {
-  emit(EMPTY_STATE);
+  emit({ ...EMPTY_STATE, revision: state.revision + 1 });
+}
+
+export function markProgressSaving() {
+  emit({ ...state, saveStatus: "saving" });
+}
+
+export function markProgressSaved() {
+  emit({
+    ...state,
+    saveStatus: "saved",
+    savedAt: Date.now(),
+    revision: state.revision + 1,
+  });
+}
+
+export function markProgressSaveError() {
+  emit({ ...state, saveStatus: "error" });
 }
 
 function subscribe(listener: () => void) {

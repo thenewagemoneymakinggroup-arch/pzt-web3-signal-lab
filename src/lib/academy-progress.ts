@@ -2,6 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { listAcademyProgress, recordLessonResult, resetAcademyProgress } from "@/lib/academy.functions";
 import { LESSON_COUNT } from "@/lib/academy/curriculum";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  markProgressSaveError,
+  markProgressSaved,
+  markProgressSaving,
+  resetAcademyActivity,
+} from "@/lib/academy-activity";
 
 export type LessonRecord = {
   lessonId: string;
@@ -101,12 +107,15 @@ export function useAcademyProgress() {
           },
         },
       });
+      markProgressSaving();
       try {
         await recordLessonResult({
           data: { lessonId, score: bestScore, total, completed: nextCompleted },
         });
+        markProgressSaved();
         return true;
       } catch {
+        markProgressSaveError();
         set({ error: "That result could not be saved. Sign in and try the quiz again." });
         return false;
       }
@@ -118,6 +127,7 @@ export function useAcademyProgress() {
     try {
       await resetAcademyProgress();
       set({ records: {}, error: "" });
+      resetAcademyActivity();
       return true;
     } catch {
       set({ error: "Progress could not be reset. Please try again." });

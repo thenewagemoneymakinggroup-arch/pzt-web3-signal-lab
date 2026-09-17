@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LessonCard } from "@/components/academy/LessonCard";
 import { AcademyLeaderboard } from "@/components/academy/AcademyLeaderboard";
+import { AcademyLiveDashboard } from "@/components/academy/AcademyLiveDashboard";
 import { CURRICULUM, findLesson } from "@/lib/academy/curriculum";
 import { useAcademyProgress } from "@/lib/academy-progress";
 import { useLessonViews } from "@/lib/academy/lesson-views";
@@ -62,6 +63,14 @@ function AcademyPage() {
         </>
       }
     >
+      <AcademyLiveDashboard
+        records={records}
+        completedCount={completedCount}
+        lessonCount={lessonCount}
+        percent={percent}
+        signedOut={error.includes("Sign in")}
+      />
+
       <section aria-labelledby="progress" className="min-w-0">
         <SectionHeader
           id="progress"
