@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Mail, Trash2, Trophy } from "lucide-react";
 import { toast } from "sonner";
-import { EmptyState, Panel, SectionHeader } from "@/components/common/panels";
+import { EmptyState, Panel, SectionHeader, StatusDot } from "@/components/common/panels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +34,12 @@ const dateLabel = (ms: number | null) =>
     ? new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" })
     : "—";
 
+/** How often the recorded scores are re-read so ranks stay current. */
+const LIVE_REFRESH_MS = 20_000;
+
+const timeLabel = (ms: number) =>
+  new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+
 /**
  * Leaderboard of recorded assessment results across learners, plus the form that
  * invites a new learner straight into one lesson's practice view.
@@ -53,6 +59,7 @@ export function AcademyLeaderboard() {
   const [lessonId, setLessonId] = useState(ALL_LESSONS[0]?.id ?? "");
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
 
   const refresh = useCallback(async () => {
     if (!(await hasSession())) {
@@ -70,8 +77,23 @@ export function AcademyLeaderboard() {
   }, [loadBoard, loadInvites]);
 
   useEffect(() => {
-    void refresh();
+    void refresh().then(() => setUpdatedAt(Date.now()));
   }, [refresh, academyActivity.revision]);
+
+  // Live score feed: re-reads the recorded results on a short interval so a rank
+  // change by any learner appears without a reload. Paused while the tab is hidden.
+  useEffect(() => {
+    const tick = () => {
+      if (document.visibilityState !== "visible") return;
+      void refresh().then(() => setUpdatedAt(Date.now()));
+    };
+    const timer = window.setInterval(tick, LIVE_REFRESH_MS);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [refresh]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -113,7 +135,17 @@ export function AcademyLeaderboard() {
         <SectionHeader
           id="leaderboard"
           title="Leaderboard"
-          description="Ranked on lessons passed, then total assessment score. Only recorded results appear — names are shortened for privacy."
+          description="Ranked on lessons passed, then total assessment score. Updates on its own as results are recorded — only recorded results appear and names are shortened for privacy."
+          action={
+            <StatusDot
+              tone={state === "ready" ? "positive" : "muted"}
+              label={
+                state === "ready" && updatedAt
+                  ? `Live · updated ${timeLabel(updatedAt)}`
+                  : "Live scores"
+              }
+            />
+          }
         />
         <Panel as="div" className="mt-4 min-w-0">
           {state === "loading" ? (

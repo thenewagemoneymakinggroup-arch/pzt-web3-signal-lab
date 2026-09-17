@@ -8,7 +8,9 @@ import { Panel, SectionHeader, StatusDot } from "@/components/common/panels";
 import { Button } from "@/components/ui/button";
 import { AcademyLeaderboard } from "@/components/academy/AcademyLeaderboard";
 import { LearnerProgressPanel } from "@/components/academy/LearnerProgressPanel";
-import { CURRICULUM, ALL_LESSONS } from "@/lib/academy/curriculum";
+import { LessonCard } from "@/components/academy/LessonCard";
+import { CURRICULUM, ALL_LESSONS, findLesson } from "@/lib/academy/curriculum";
+import { useAcademyProgress } from "@/lib/academy-progress";
 import { useLessonViews } from "@/lib/academy/lesson-views";
 
 export const Route = createFileRoute("/learn")({
@@ -36,7 +38,17 @@ export const Route = createFileRoute("/learn")({
 function LearnPage() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const { apply, isApplied } = useLessonViews();
+  const { records, save } = useAcademyProgress();
   const firstPractice = ALL_LESSONS.find((lesson) => lesson.practice) ?? null;
+
+  const onResult = (lessonId: string, score: number, total: number, passed: boolean) => {
+    void save(lessonId, score, total, passed).then((ok) => {
+      const lesson = findLesson(lessonId);
+      if (!ok || !lesson) return;
+      if (passed) toast.success(`“${lesson.title}” passed — ${score} of ${total} correct`);
+      else toast.message(`${score} of ${total} correct — result saved, you can retake it`);
+    });
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -145,6 +157,38 @@ function LearnPage() {
       </section>
 
       <LearnerProgressPanel />
+
+      {CURRICULUM.map((module) => (
+        <section key={module.id} aria-labelledby={`learn-${module.id}`} className="min-w-0">
+          <SectionHeader
+            id={`learn-${module.id}`}
+            title={module.title}
+            description={module.description}
+          />
+          <div className="mt-4 grid gap-3">
+            {module.lessons.map((lesson) => (
+              <LessonCard
+                key={lesson.id}
+                lesson={lesson}
+                record={records[lesson.id]}
+                onResult={(score, total, passed) => onResult(lesson.id, score, total, passed)}
+                viewApplied={isApplied(lesson)}
+                onApplyView={
+                  lesson.practice
+                    ? () => {
+                        const view = apply(lesson);
+                        if (view)
+                          toast.success(
+                            `“${view.name}” applied — open Positions, Discover or Reports to see it`,
+                          );
+                      }
+                    : undefined
+                }
+              />
+            ))}
+          </div>
+        </section>
+      ))}
 
       <AcademyLeaderboard />
     </PageContainer>
