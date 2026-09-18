@@ -364,6 +364,14 @@ export async function readPoolSnapshot(settings: DefiSettings): Promise<PoolSnap
   const rows = pools.rows;
   const topApy = rows.find((r) => r.apy !== null)?.apy ?? null;
   const topAge = rows.find((r) => r.age !== null)?.age ?? null;
+  const rowSource = rows[0]?.rowSource ?? MARKET_SOURCE;
+  // Distinct wallets that traded, summed across the pools listed — only counted
+  // when the source publishes the figure for at least one pool.
+  const participantRows = rows
+    .map((r) => Number((r.participants ?? "").replace(/,/g, "")))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  const participantTotal =
+    participantRows.length > 0 ? participantRows.reduce((a, b) => a + b, 0) : null;
 
   const tvl = target
     ? (chains?.find((c) => c.name === target.chain)?.tvl ?? null)
