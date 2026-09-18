@@ -402,7 +402,11 @@ export async function readPoolSnapshot(settings: DefiSettings): Promise<PoolSnap
       { key: "apr", label: "Top pool APY", value: topApy },
       { key: "age", label: "Top pool history", value: topAge },
       { key: "txs", label: "Pools listed", value: rows.length > 0 ? String(rows.length) : null },
-      { key: "participants", label: "Participants", value: null },
+      {
+        key: "participants",
+        label: "Participants (24h)",
+        value: participantTotal === null ? null : count(participantTotal),
+      },
     ],
   };
 }
