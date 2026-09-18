@@ -187,7 +187,7 @@ async function readActivityPoolRows(settings: DefiSettings, gtNetwork: string, c
     getJson<{ data?: GtPool[] }>(`https://api.geckoterminal.com/api/v2/networks/${gtNetwork}/pools?page=2`),
   ]);
   const all = [...(pages[0]?.data ?? []), ...(pages[1]?.data ?? [])];
-  if (all.length === 0) return { rows: [] as PoolRow[], ok: false };
+  if (all.length === 0) return { rows: [] as (PoolRow & { sortValue: number })[], ok: false };
 
   const term = settings.search.trim().toLowerCase();
   const dexOf = (p: GtPool) => p.relationships?.dex?.data?.id ?? "";
@@ -232,7 +232,7 @@ async function readActivityPoolRows(settings: DefiSettings, gtNetwork: string, c
         ? (ageDaysOf(p) ?? -1)
         : (liquidityOf(p) ?? -1);
 
-  const rows: PoolRow[] = filtered
+  const rows: (PoolRow & { sortValue: number })[] = filtered
     .sort((a, b) => score(b) - score(a))
     .slice(0, 25)
     .map((p) => {
@@ -254,10 +254,28 @@ async function readActivityPoolRows(settings: DefiSettings, gtNetwork: string, c
         age: ageDays === null ? null : `${ageDays} ${ageDays === 1 ? "day" : "days"} old`,
         participants: count(participantsOf(p)),
         stablecoin: /usdc|usdt|dai|fdusd|usde/.test((p.attributes?.name ?? "").toLowerCase()),
+        sortValue: score(p),
       };
     });
 
   return { rows, ok: rows.length > 0 };
+}
+
+/**
+ * "All networks" pool rows read from the same on-chain activity source as a
+ * single network, one read per supported chain in parallel, so participant
+ * counts stay live instead of blank. Falls back to the yields dataset only if
+ * every chain read comes back empty.
+ */
+async function readAllNetworksActivityRows(settings: DefiSettings) {
+  const results = await Promise.all(
+    Object.values(CHAINS).map((target) => readActivityPoolRows(settings, target.gt, target.chain)),
+  );
+  const rows = results
+    .flatMap((r) => r.rows)
+    .sort((a, b) => b.sortValue - a.sortValue)
+    .slice(0, 25);
+  return { rows: rows as PoolRow[], ok: rows.length > 0 };
 }
 
 /**
@@ -270,6 +288,9 @@ export async function readPoolRows(settings: DefiSettings) {
   const network = resolve(settings.network);
   if (network) {
     const live = await readActivityPoolRows(settings, network.gt, network.chain);
+    if (live.ok) return { rows: live.rows as PoolRow[], ok: true };
+  } else {
+    const live = await readAllNetworksActivityRows(settings);
     if (live.ok) return live;
   }
   return readYieldPoolRows(settings);
@@ -343,6 +364,14 @@ export async function readPoolSnapshot(settings: DefiSettings): Promise<PoolSnap
   const rows = pools.rows;
   const topApy = rows.find((r) => r.apy !== null)?.apy ?? null;
   const topAge = rows.find((r) => r.age !== null)?.age ?? null;
+  const rowSource = rows[0]?.rowSource ?? MARKET_SOURCE;
+  // Distinct wallets that traded, summed across the pools listed — only counted
+  // when the source publishes the figure for at least one pool.
+  const participantRows = rows
+    .map((r) => Number((r.participants ?? "").replace(/,/g, "")))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  const participantTotal =
+    participantRows.length > 0 ? participantRows.reduce((a, b) => a + b, 0) : null;
 
   const tvl = target
     ? (chains?.find((c) => c.name === target.chain)?.tvl ?? null)
@@ -359,7 +388,11 @@ export async function readPoolSnapshot(settings: DefiSettings): Promise<PoolSnap
     source: MARKET_SOURCE,
     rows,
     message: ok
-      ? `${target ? target.chain : "All chains"} figures and ${rows.length} live pools from ${MARKET_SOURCE} (${settings.timeframe} window). Per-pool participant counts are not published by the source, so they stay empty rather than being estimated.`
+      ? `${target ? target.chain : "All chains"} figures from ${MARKET_SOURCE} and ${rows.length} live pools from ${rowSource} (${settings.timeframe} window).${
+          participantTotal === null
+            ? " Participant counts stay empty where the source publishes none — never estimated."
+            : " Participants are distinct wallets that traded in the last 24 hours."
+        }`
       : `${MARKET_SOURCE} did not return market figures for this network just now.`,
     metrics: [
       { key: "liquidity", label: "Liquidity (chain TVL)", value: usd(tvl) },
@@ -369,7 +402,11 @@ export async function readPoolSnapshot(settings: DefiSettings): Promise<PoolSnap
       { key: "apr", label: "Top pool APY", value: topApy },
       { key: "age", label: "Top pool history", value: topAge },
       { key: "txs", label: "Pools listed", value: rows.length > 0 ? String(rows.length) : null },
-      { key: "participants", label: "Participants", value: null },
+      {
+        key: "participants",
+        label: "Participants (24h)",
+        value: participantTotal === null ? null : count(participantTotal),
+      },
     ],
   };
 }
