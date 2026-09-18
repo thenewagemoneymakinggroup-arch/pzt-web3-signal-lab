@@ -50,6 +50,13 @@
       "when": 1789604117893,
       "tag": "0006_academy_invite_recipient_inbox",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1789761033136,
+      "tag": "0007_create_academy_access",
+      "breakpoints": true
     }
   ]
 }
