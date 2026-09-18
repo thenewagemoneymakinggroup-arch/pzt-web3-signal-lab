@@ -14,6 +14,30 @@ export type Database = {
   }
   public: {
     Tables: {
+      academy_access: {
+        Row: {
+          created_at: string
+          email: string
+          granted_via: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          granted_via?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          granted_via?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       academy_invites: {
         Row: {
           accepted_at: string | null

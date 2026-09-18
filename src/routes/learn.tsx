@@ -7,6 +7,7 @@ import { PageContainer } from "@/components/layout/AppShell";
 import { Panel, SectionHeader, StatusDot } from "@/components/common/panels";
 import { Button } from "@/components/ui/button";
 import { AcademyLeaderboard } from "@/components/academy/AcademyLeaderboard";
+import { AcademyAccessGate } from "@/components/academy/AcademyAccessGate";
 import { AcademyInviteInbox } from "@/components/academy/AcademyInviteInbox";
 import { LearnerProgressPanel } from "@/components/academy/LearnerProgressPanel";
 import { LessonCard } from "@/components/academy/LessonCard";
@@ -157,6 +158,7 @@ function LearnPage() {
         </Panel>
       </section>
 
+      <AcademyAccessGate>
       <AcademyInviteInbox />
 
       <LearnerProgressPanel />
@@ -194,6 +196,7 @@ function LearnPage() {
       ))}
 
       <AcademyLeaderboard />
+      </AcademyAccessGate>
     </PageContainer>
   );
 }
