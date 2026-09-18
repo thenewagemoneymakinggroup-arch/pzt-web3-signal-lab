@@ -187,7 +187,7 @@ async function readActivityPoolRows(settings: DefiSettings, gtNetwork: string, c
     getJson<{ data?: GtPool[] }>(`https://api.geckoterminal.com/api/v2/networks/${gtNetwork}/pools?page=2`),
   ]);
   const all = [...(pages[0]?.data ?? []), ...(pages[1]?.data ?? [])];
-  if (all.length === 0) return { rows: [] as PoolRow[], ok: false };
+  if (all.length === 0) return { rows: [] as (PoolRow & { sortValue: number })[], ok: false };
 
   const term = settings.search.trim().toLowerCase();
   const dexOf = (p: GtPool) => p.relationships?.dex?.data?.id ?? "";
