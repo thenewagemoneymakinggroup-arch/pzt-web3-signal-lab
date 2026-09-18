@@ -232,7 +232,7 @@ async function readActivityPoolRows(settings: DefiSettings, gtNetwork: string, c
         ? (ageDaysOf(p) ?? -1)
         : (liquidityOf(p) ?? -1);
 
-  const rows: PoolRow[] = filtered
+  const rows: (PoolRow & { sortValue: number })[] = filtered
     .sort((a, b) => score(b) - score(a))
     .slice(0, 25)
     .map((p) => {
@@ -254,10 +254,28 @@ async function readActivityPoolRows(settings: DefiSettings, gtNetwork: string, c
         age: ageDays === null ? null : `${ageDays} ${ageDays === 1 ? "day" : "days"} old`,
         participants: count(participantsOf(p)),
         stablecoin: /usdc|usdt|dai|fdusd|usde/.test((p.attributes?.name ?? "").toLowerCase()),
+        sortValue: score(p),
       };
     });
 
   return { rows, ok: rows.length > 0 };
+}
+
+/**
+ * "All networks" pool rows read from the same on-chain activity source as a
+ * single network, one read per supported chain in parallel, so participant
+ * counts stay live instead of blank. Falls back to the yields dataset only if
+ * every chain read comes back empty.
+ */
+async function readAllNetworksActivityRows(settings: DefiSettings) {
+  const results = await Promise.all(
+    Object.values(CHAINS).map((target) => readActivityPoolRows(settings, target.gt, target.chain)),
+  );
+  const rows = results
+    .flatMap((r) => r.rows)
+    .sort((a, b) => b.sortValue - a.sortValue)
+    .slice(0, 25);
+  return { rows: rows as PoolRow[], ok: rows.length > 0 };
 }
 
 /**
@@ -270,6 +288,9 @@ export async function readPoolRows(settings: DefiSettings) {
   const network = resolve(settings.network);
   if (network) {
     const live = await readActivityPoolRows(settings, network.gt, network.chain);
+    if (live.ok) return { rows: live.rows as PoolRow[], ok: true };
+  } else {
+    const live = await readAllNetworksActivityRows(settings);
     if (live.ok) return live;
   }
   return readYieldPoolRows(settings);
