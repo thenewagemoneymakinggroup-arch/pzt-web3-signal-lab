@@ -388,7 +388,11 @@ export async function readPoolSnapshot(settings: DefiSettings): Promise<PoolSnap
     source: MARKET_SOURCE,
     rows,
     message: ok
-      ? `${target ? target.chain : "All chains"} figures and ${rows.length} live pools from ${MARKET_SOURCE} (${settings.timeframe} window). Per-pool participant counts are not published by the source, so they stay empty rather than being estimated.`
+      ? `${target ? target.chain : "All chains"} figures from ${MARKET_SOURCE} and ${rows.length} live pools from ${rowSource} (${settings.timeframe} window).${
+          participantTotal === null
+            ? " Participant counts stay empty where the source publishes none — never estimated."
+            : " Participants are distinct wallets that traded in the last 24 hours."
+        }`
       : `${MARKET_SOURCE} did not return market figures for this network just now.`,
     metrics: [
       { key: "liquidity", label: "Liquidity (chain TVL)", value: usd(tvl) },
